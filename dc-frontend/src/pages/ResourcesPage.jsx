@@ -9,6 +9,7 @@ import { useToast } from "../context/ToastContext";
 import useResourceFile from "../hooks/useResourceFile";
 import ResourceRating from "../components/ResourceRating";
 import TopRecommended from "../components/TopRecommended";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import "../styles/ResourcesPage.css";
 
 function formatDate(date) {
@@ -108,22 +109,33 @@ export default function ResourcesPage() {
   const [actionError, setActionError] = useState("");
   const [activeAction, setActiveAction] = useState(null);
 
-  const loadResources = useCallback(async () => {
+  const loadResources = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setError("");
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
       const data = activeTab === "mine" ? await getMyUploads() : await getResources();
       setResources(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || "Unable to load resources. Please try again.");
+      if (!silent) {
+        setError(err.message || "Unable to load resources. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [activeTab]);
 
   useEffect(() => {
     loadResources();
   }, [loadResources]);
+
+  useAutoRefresh(() => loadResources({ silent: true }), {
+    intervalMs: 10000,
+    scopes: ["resources"],
+  });
 
   const filteredResources = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();

@@ -9,7 +9,7 @@ function DashboardPage() {
           HAVE A NICE DAY
         </h1>
         <p className="dashboard-note">
-          Learn, collaborate, and organize your work cleanly in D- Office.
+          Learn, collaborate, and organize your work cleanly in D-Office.
         </p>
       </div>
     </section>

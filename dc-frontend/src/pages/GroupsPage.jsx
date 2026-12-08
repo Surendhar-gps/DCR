@@ -24,6 +24,7 @@ import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import GroupBanner from '../components/GroupBanner';
+import { emitDataUpdate, useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
 function formatDue(value) {
@@ -84,22 +85,31 @@ export default function GroupsPage() {
   const [todoDraftItems, setTodoDraftItems] = useState(['']);
   const [inlineTodoText, setInlineTodoText] = useState({});
 
-  const loadListAndUsers = useCallback(async () => {
+  const loadListAndUsers = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const [groupList, userList] = await Promise.all([getGroups(), getUsers()]);
       const list = Array.isArray(groupList) ? groupList : [];
       setGroups(list);
       setAllUsers(Array.isArray(userList) ? userList : []);
-      setSelectedGroupId((prev) => prev || list[0]?.id || null);
+      setSelectedGroupId((prev) => {
+        if (prev && list.some((g) => g.id === prev)) return prev;
+        return list[0]?.id || null;
+      });
     } catch (err) {
-      setError(err.message || 'Unable to load groups.');
+      if (!silent) {
+        setError(err.message || 'Unable to load groups.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
-  const loadDetail = useCallback(async (id) => {
+  const loadDetail = useCallback(async (id, { silent = false } = {}) => {
     if (!id) {
       setDetail(null);
       return;
@@ -108,7 +118,9 @@ export default function GroupsPage() {
       const data = await getGroupDetail(id);
       setDetail(data);
     } catch (err) {
-      setError(err.message || 'Unable to load group details.');
+      if (!silent) {
+        setError(err.message || 'Unable to load group details.');
+      }
     }
   }, []);
 
@@ -119,6 +131,14 @@ export default function GroupsPage() {
   useEffect(() => {
     if (selectedGroupId) loadDetail(selectedGroupId);
   }, [selectedGroupId, loadDetail]);
+
+  useAutoRefresh(
+    () => {
+      loadListAndUsers({ silent: true });
+      if (selectedGroupId) loadDetail(selectedGroupId, { silent: true });
+    },
+    { intervalMs: 6000, scopes: ['groups'] }
+  );
 
   // Auto-join if opened via /groups/join/:inviteCode
   useEffect(() => {

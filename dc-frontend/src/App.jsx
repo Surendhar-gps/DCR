@@ -8,6 +8,7 @@ import {
 
 import { useAuth } from "./context/AuthContext";
 import { ResourceProvider, useResources } from "./context/ResourceContext";
+import { emitDataUpdate } from "./hooks/useAutoRefresh";
 import { RatingProvider } from "./context/RatingContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import AppLayout from "./components/AppLayout";
@@ -74,6 +75,7 @@ function UploadResourceRoute() {
 
   async function handleUpload() {
     await refreshResources();
+    emitDataUpdate(["resources"]);
   }
 
   return (

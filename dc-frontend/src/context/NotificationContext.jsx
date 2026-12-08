@@ -15,11 +15,12 @@ import {
 } from "../services/api";
 
 import { useAuth } from "./AuthContext";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 const NotificationContext = createContext(null);
 
-// How often the unread number is checked while the app is open
-const POLL_MS = 30000;
+// Auto-sync notifications list & badge every 8 seconds without full reload
+const POLL_MS = 8000;
 
 export function NotificationProvider({ children }) {
   const { user } = useAuth();
@@ -28,9 +29,11 @@ export function NotificationProvider({ children }) {
   const [loading, setLoading] = useState(false);
 
   // Whole list + unread number
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
 
       const data = await getNotifications();
 
@@ -39,7 +42,9 @@ export function NotificationProvider({ children }) {
     } catch {
       // The bell keeps its last number; it is checked again soon.
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -56,24 +61,20 @@ export function NotificationProvider({ children }) {
     if (!user) {
       setItems([]);
       setUnreadCount(0);
-      return undefined;
+      return;
     }
 
     refresh();
+  }, [user, refresh]);
 
-    const timer = window.setInterval(refreshCount, POLL_MS);
-
-    function handleVisible() {
-      if (document.visibilityState === "visible") refreshCount();
+  useAutoRefresh(
+    () => refresh({ silent: true }),
+    {
+      intervalMs: POLL_MS,
+      scopes: ["notifications", "reminders", "groups"],
+      enabled: Boolean(user),
     }
-
-    document.addEventListener("visibilitychange", handleVisible);
-
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", handleVisible);
-    };
-  }, [user, refresh, refreshCount]);
+  );
 
   const markRead = useCallback(async (id) => {
     setItems((current) =>

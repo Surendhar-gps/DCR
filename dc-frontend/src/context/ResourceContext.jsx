@@ -14,6 +14,7 @@ import {
 } from "../services/api";
 
 import { useAuth } from "./AuthContext";
+import { emitDataUpdate, useAutoRefresh } from "../hooks/useAutoRefresh";
 
 const ResourceContext = createContext(null);
 
@@ -24,10 +25,12 @@ export function ResourceProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const refreshResources = useCallback(async () => {
+  const refreshResources = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setError("");
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
 
       const [allData, myData] = await Promise.all([
         getResources(),
@@ -36,10 +39,15 @@ export function ResourceProvider({ children }) {
 
       setResources(Array.isArray(allData) ? allData : []);
       setMyUploads(Array.isArray(myData) ? myData : []);
+      setError("");
     } catch (err) {
-      setError(err.message || "Unable to load resources.");
+      if (!silent) {
+        setError(err.message || "Unable to load resources.");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -53,14 +61,21 @@ export function ResourceProvider({ children }) {
     }
   }, [user, refreshResources]);
 
+  useAutoRefresh(
+    () => refreshResources({ silent: true }),
+    { intervalMs: 12000, scopes: ["resources"], enabled: Boolean(user) }
+  );
+
   const addResource = useCallback(async (resource) => {
     await refreshResources();
+    emitDataUpdate(["resources"]);
     return resource;
   }, [refreshResources]);
 
   const removeResource = useCallback(async (id) => {
     await apiDeleteResource(id);
-    await refreshResources();
+    await refreshResources({ silent: true });
+    emitDataUpdate(["resources"]);
   }, [refreshResources]);
 
   const value = useMemo(

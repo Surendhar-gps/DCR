@@ -15,6 +15,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
 const DISAPPEAR_OPTIONS = [
@@ -108,15 +109,18 @@ export default function ChatPage() {
   }, [loadSidebar]);
 
   useEffect(() => {
-    if (!selectedPeer?.id) return undefined;
+    if (!selectedPeer?.id) return;
     prevMsgCountRef.current = 0;
     loadThread(selectedPeer.id);
-    const id = window.setInterval(() => {
-      loadThread(selectedPeer.id);
+  }, [selectedPeer?.id, loadThread]);
+
+  useAutoRefresh(
+    () => {
       loadSidebar();
-    }, 3000);
-    return () => window.clearInterval(id);
-  }, [selectedPeer?.id, loadThread, loadSidebar]);
+      if (selectedPeer?.id) loadThread(selectedPeer.id);
+    },
+    { intervalMs: selectedPeer?.id ? 3000 : 6000, scopes: ['chat'] }
+  );
 
   // Scroll ONLY the inner .chat-messages container (never the outer window!)
   useEffect(() => {

@@ -8,6 +8,7 @@ import AiMarkdown from './AiMarkdown';
 import { AiActionResultCard, AiPendingActionCard } from './AiActionCards';
 import { openResourcePreview } from '../utils/openResource';
 import { BotIcon } from './icons';
+import { emitDataUpdate } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
 const QUICK_CHIPS = [
@@ -45,6 +46,9 @@ export default function ChatbotWidget() {
     try {
       await openResourcePreview(resource.id);
     } catch (err) {
+      if (res?.actionResult) {
+        emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
+      }
       setItems((prev) => [
         ...prev,
         { id: `e-${Date.now()}`, role: 'assistant', text: err.message || 'Could not open resource.' },
@@ -91,6 +95,9 @@ export default function ChatbotWidget() {
         resourceIds: attached.map((r) => r.id),
         history,
       });
+      if (res?.actionResult) {
+        emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
+      }
       setItems((prev) => [
         ...prev,
         {
@@ -103,6 +110,9 @@ export default function ChatbotWidget() {
         },
       ]);
     } catch (err) {
+      if (res?.actionResult) {
+        emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
+      }
       setItems((prev) => [
         ...prev,
         { id: `e-${Date.now()}`, role: 'assistant', text: err.message || 'Unable to reply right now.' },
@@ -116,6 +126,7 @@ export default function ChatbotWidget() {
     setItems((prev) =>
       prev.map((m) => (m.id === msgId ? { ...m, pendingAction: null, actionResult: result } : m))
     );
+    emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
   }
 
   function handleActionCancelled(msgId) {
@@ -132,6 +143,7 @@ export default function ChatbotWidget() {
         m.id === msgId && m.actionResult ? { ...m, actionResult: { ...m.actionResult, undone: true } } : m
       )
     );
+    emitDataUpdate(['reminders', 'notifications']);
   }
 
   return (

@@ -19,6 +19,7 @@ import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import AiMarkdown from '../components/AiMarkdown';
 import { AiActionResultCard, AiPendingActionCard } from '../components/AiActionCards';
+import { emitDataUpdate } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
 const SESSION_KEY = 'doffice_spark_ai_session_v1';
@@ -210,19 +211,22 @@ export default function SparkAiPage() {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantMsgId
-                ? {
-                    ...m,
-                    streaming: false,
-                    attachedResources: Array.isArray(evt?.attachedResources)
-                      ? evt.attachedResources
-                      : m.attachedResources,
-                    suggestions: Array.isArray(evt?.suggestions) ? evt.suggestions : [],
-                    pendingAction: evt?.pendingAction || null,
-                    actionResult: evt?.actionResult || null,
-                  }
-                : m
+              ? {
+                  ...m,
+                  streaming: false,
+                  attachedResources: Array.isArray(evt?.attachedResources)
+                    ? evt.attachedResources
+                    : m.attachedResources,
+                  suggestions: Array.isArray(evt?.suggestions) ? evt.suggestions : [],
+                  pendingAction: evt?.pendingAction || null,
+                  actionResult: evt?.actionResult || null,
+                }
+              : m
             )
           );
+          if (evt?.actionResult) {
+            emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
+          }
         },
         onError(message, retryable) {
           failed = true;
@@ -472,6 +476,7 @@ export default function SparkAiPage() {
         m.id === msgId ? { ...m, pendingAction: null, actionResult: result } : m
       )
     );
+    emitDataUpdate(['groups', 'reminders', 'resources', 'notifications']);
   }
 
   function handleActionCancelled(msgId) {
@@ -496,6 +501,7 @@ export default function SparkAiPage() {
           : m
       )
     );
+    emitDataUpdate(['reminders', 'notifications']);
   }
 
   function handleNewChat() {

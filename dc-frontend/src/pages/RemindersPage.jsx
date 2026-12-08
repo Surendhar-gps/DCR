@@ -3,6 +3,7 @@ import { getReminders, createReminder, deleteReminder } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
+import { emitDataUpdate, useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
 function formatWhen(value) {
@@ -32,21 +33,32 @@ export default function RemindersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const data = await getReminders();
       setReminders(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || 'Unable to load reminders.');
+      if (!silent) {
+        setError(err.message || 'Unable to load reminders.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useAutoRefresh(() => load({ silent: true }), {
+    intervalMs: 8000,
+    scopes: ['reminders', 'notifications'],
+  });
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -75,7 +87,8 @@ export default function RemindersPage() {
       setRemindAt('');
       setRepeatCount(1);
       setTaggedResources([]);
-      await load();
+      await load({ silent: true });
+      emitDataUpdate(['reminders', 'notifications']);
       toast.success('Reminder scheduled.');
     } catch (err) {
       const msg = err.message || 'Could not create reminder.';
@@ -91,6 +104,7 @@ export default function RemindersPage() {
     try {
       await deleteReminder(id);
       setReminders((prev) => prev.filter((r) => r.id !== id));
+      emitDataUpdate(['reminders']);
       toast.success('Reminder deleted.');
     } catch (err) {
       const msg = err.message || 'Could not delete reminder.';

@@ -20,7 +20,7 @@ function HomePage() {
         <div className="welcome-copy">
           <p className="eyebrow">Welcome Back,</p>
           <h1 id="welcomeHeading">{firstName}!</h1>
-          <p className="welcome-subtitle">Glad to have you back on D- Office.</p>
+          <p className="welcome-subtitle">Glad to have you back on D-Office.</p>
         </div>
       </section>
 

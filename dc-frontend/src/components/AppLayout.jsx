@@ -6,6 +6,7 @@ import ChatbotWidget from './ChatbotWidget';
 import BrandMark from './BrandMark';
 import ThemeToggle from './ThemeToggle';
 import InstallAppPrompt from './InstallAppPrompt';
+import { emitDataUpdate } from '../hooks/useAutoRefresh';
 import {
   DashboardIcon,
   UserIcon,
@@ -71,6 +72,7 @@ function AppLayout() {
 
   useEffect(() => {
     setDrawerOpen(false);
+    emitDataUpdate(['notifications', 'resources']);
   }, [pathname]);
 
   useEffect(() => {
