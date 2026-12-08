@@ -31,9 +31,10 @@ public class CorsConfig {
 
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(
+        config.setAllowedOriginPatterns(
                 Arrays.stream(allowedOrigins.split(","))
                         .map(String::trim)
+                        .map(origin -> origin.replaceAll("/+$", ""))
                         .filter(origin -> !origin.isEmpty())
                         .toList()
         );
