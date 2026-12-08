@@ -1,0 +1,548 @@
+package com.brainora.brainora.service;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.brainora.brainora.entity.GroupMember;
+import com.brainora.brainora.entity.GroupTask;
+import com.brainora.brainora.entity.GroupTaskSubmission;
+import com.brainora.brainora.entity.GroupTodoItem;
+import com.brainora.brainora.entity.StudyGroup;
+import com.brainora.brainora.entity.StudyResource;
+import com.brainora.brainora.entity.User;
+import com.brainora.brainora.repository.GroupMemberRepository;
+import com.brainora.brainora.repository.GroupTaskRepository;
+import com.brainora.brainora.repository.GroupTaskSubmissionRepository;
+import com.brainora.brainora.repository.GroupTodoItemRepository;
+import com.brainora.brainora.repository.StudyGroupRepository;
+import com.brainora.brainora.repository.StudyResourceRepository;
+import com.brainora.brainora.repository.UserRepository;
+
+@Service
+public class GroupService {
+
+    private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public record MemberView(Long id, String name, String email, String campus, LocalDateTime joinedAt) {
+    }
+
+    public record TodoItemView(Long id, String label, boolean completed, int sortOrder) {
+    }
+
+    public record TaggedResourceView(Long id, String title, String originalFilename) {
+    }
+
+    public record TaskView(
+            Long id,
+            Long groupId,
+            String taskType,
+            String title,
+            String description,
+            String priority,
+            LocalDateTime dueAt,
+            Long createdById,
+            String createdByName,
+            boolean canDelete,
+            List<MemberView> assignees,
+            List<TaggedResourceView> taggedResources,
+            List<TodoItemView> todoItems,
+            boolean completedByMe,
+            int completedCount,
+            int totalMembers,
+            LocalDateTime createdAt
+    ) {
+    }
+
+    public record GroupSummary(
+            Long id,
+            String name,
+            String description,
+            String inviteCode,
+            String createdByName,
+            int memberCount,
+            int taskCount,
+            LocalDateTime createdAt
+    ) {
+    }
+
+    public record GroupDetail(
+            Long id,
+            String name,
+            String description,
+            String inviteCode,
+            Long createdById,
+            String createdByName,
+            LocalDateTime createdAt,
+            List<MemberView> members,
+            List<TaskView> tasks
+    ) {
+    }
+
+    private final StudyGroupRepository groupRepository;
+    private final GroupMemberRepository memberRepository;
+    private final GroupTaskRepository taskRepository;
+    private final GroupTodoItemRepository todoRepository;
+    private final GroupTaskSubmissionRepository submissionRepository;
+    private final UserRepository userRepository;
+    private final StudyResourceRepository resourceRepository;
+    private final NotificationService notificationService;
+
+    public GroupService(
+            StudyGroupRepository groupRepository,
+            GroupMemberRepository memberRepository,
+            GroupTaskRepository taskRepository,
+            GroupTodoItemRepository todoRepository,
+            GroupTaskSubmissionRepository submissionRepository,
+            UserRepository userRepository,
+            StudyResourceRepository resourceRepository,
+            NotificationService notificationService
+    ) {
+        this.groupRepository = groupRepository;
+        this.memberRepository = memberRepository;
+        this.taskRepository = taskRepository;
+        this.todoRepository = todoRepository;
+        this.submissionRepository = submissionRepository;
+        this.userRepository = userRepository;
+        this.resourceRepository = resourceRepository;
+        this.notificationService = notificationService;
+    }
+
+    private User findUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    private StudyGroup findGroup(Long groupId) {
+        return groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found"));
+    }
+
+    private void requireMembership(Long groupId, Long userId) {
+        if (!memberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a member of this group");
+        }
+    }
+
+    private String generateInviteCode() {
+        String code;
+        do {
+            StringBuilder sb = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) {
+                sb.append(CODE_CHARS.charAt(RANDOM.nextInt(CODE_CHARS.length())));
+            }
+            code = sb.toString();
+        } while (groupRepository.findByInviteCodeIgnoreCase(code).isPresent());
+        return code;
+    }
+
+    @Transactional(readOnly = true)
+    public List<GroupSummary> listMyGroups(String email) {
+        User me = findUser(email);
+        List<GroupMember> memberships = memberRepository.findByUserId(me.getId());
+        if (memberships.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> groupIds = memberships.stream().map(GroupMember::getGroupId).distinct().toList();
+        List<StudyGroup> groups = groupRepository.findAllById(groupIds);
+        Map<Long, User> creators = userRepository.findAllById(
+                        groups.stream().map(StudyGroup::getCreatedById).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, u -> u));
+
+        return groups.stream()
+                .sorted(Comparator.comparing(StudyGroup::getCreatedAt).reversed())
+                .map(g -> {
+                    User creator = creators.get(g.getCreatedById());
+                    int members = memberRepository.findByGroupId(g.getId()).size();
+                    int tasks = taskRepository.findByGroupIdOrderByCreatedAtDesc(g.getId()).size();
+                    return new GroupSummary(
+                            g.getId(),
+                            g.getName(),
+                            g.getDescription(),
+                            g.getInviteCode(),
+                            creator == null ? "User" : creator.getName(),
+                            members,
+                            tasks,
+                            g.getCreatedAt()
+                    );
+                })
+                .toList();
+    }
+
+    @Transactional
+    public GroupDetail createGroup(String email, String name, String description, List<Long> memberIds) {
+        User creator = findUser(email);
+        String cleanName = name == null ? "" : name.trim();
+        if (cleanName.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Group name is required");
+        }
+
+        StudyGroup group = new StudyGroup();
+        group.setName(cleanName);
+        group.setDescription(description == null || description.isBlank() ? null : description.trim());
+        group.setInviteCode(generateInviteCode());
+        group.setCreatedById(creator.getId());
+        StudyGroup saved = groupRepository.save(group);
+
+        addMemberIfMissing(saved.getId(), creator.getId());
+        if (memberIds != null) {
+            for (Long uid : memberIds.stream().filter(Objects::nonNull).distinct().toList()) {
+                if (userRepository.existsById(uid)) {
+                    boolean added = addMemberIfMissing(saved.getId(), uid);
+                    if (added && !uid.equals(creator.getId())) {
+                        notificationService.notifyUser(
+                                uid,
+                                "GROUP_INVITE",
+                                creator.getName() + " added you to group \"" + saved.getName() + "\".",
+                                null
+                        );
+                    }
+                }
+            }
+        }
+
+        return getGroupDetail(email, saved.getId());
+    }
+
+    private boolean addMemberIfMissing(Long groupId, Long userId) {
+        if (memberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            return false;
+        }
+        GroupMember member = new GroupMember();
+        member.setGroupId(groupId);
+        member.setUserId(userId);
+        memberRepository.save(member);
+        return true;
+    }
+
+    @Transactional
+    public GroupDetail joinByInviteCode(String email, String inviteCode) {
+        User me = findUser(email);
+        String code = inviteCode == null ? "" : inviteCode.trim();
+        StudyGroup group = groupRepository.findByInviteCodeIgnoreCase(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid group invite code"));
+
+        addMemberIfMissing(group.getId(), me.getId());
+        return getGroupDetail(email, group.getId());
+    }
+
+    @Transactional
+    public GroupDetail addMembers(String email, Long groupId, List<Long> userIds) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+
+        if (userIds != null) {
+            for (Long uid : userIds.stream().filter(Objects::nonNull).distinct().toList()) {
+                if (userRepository.existsById(uid)) {
+                    boolean added = addMemberIfMissing(groupId, uid);
+                    if (added && !uid.equals(me.getId())) {
+                        notificationService.notifyUser(
+                                uid,
+                                "GROUP_INVITE",
+                                me.getName() + " added you to group \"" + group.getName() + "\".",
+                                null
+                        );
+                    }
+                }
+            }
+        }
+        return getGroupDetail(email, groupId);
+    }
+
+    @Transactional(readOnly = true)
+    public GroupDetail getGroupDetail(String email, Long groupId) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+
+        List<GroupMember> memberRows = memberRepository.findByGroupId(groupId);
+        Map<Long, User> userMap = userRepository.findAllById(
+                        memberRows.stream().map(GroupMember::getUserId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, u -> u));
+
+        List<MemberView> members = memberRows.stream()
+                .map(m -> {
+                    User u = userMap.get(m.getUserId());
+                    if (u == null) return null;
+                    return new MemberView(u.getId(), u.getName(), u.getEmail(), u.getCampus(), m.getJoinedAt());
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparing(MemberView::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<GroupTask> tasks = taskRepository.findByGroupIdOrderByCreatedAtDesc(groupId);
+        List<Long> taskIds = tasks.stream().map(GroupTask::getId).toList();
+
+        Map<Long, List<GroupTodoItem>> todosByTask = taskIds.isEmpty()
+                ? Map.of()
+                : todoRepository.findByTaskIdInOrderBySortOrderAscIdAsc(taskIds)
+                        .stream().collect(Collectors.groupingBy(GroupTodoItem::getTaskId));
+
+        Map<Long, List<GroupTaskSubmission>> subsByTask = taskIds.isEmpty()
+                ? Map.of()
+                : submissionRepository.findByTaskIdIn(taskIds)
+                        .stream().collect(Collectors.groupingBy(GroupTaskSubmission::getTaskId));
+
+        Map<Long, TaggedResourceView> resourceMap = loadTaggedResources(tasks);
+
+        Set<Long> creatorIds = tasks.stream().map(GroupTask::getCreatedById).collect(Collectors.toSet());
+        creatorIds.add(group.getCreatedById());
+        Map<Long, User> allCreators = new HashMap<>(userMap);
+        userRepository.findAllById(creatorIds).forEach(u -> allCreators.put(u.getId(), u));
+
+        Map<Long, MemberView> memberById = members.stream()
+                .collect(Collectors.toMap(MemberView::id, m -> m, (a, b) -> a));
+
+        List<TaskView> taskViews = tasks.stream().map(task -> {
+            User author = allCreators.get(task.getCreatedById());
+            List<TodoItemView> todoViews = todosByTask.getOrDefault(task.getId(), List.of())
+                    .stream()
+                    .map(t -> new TodoItemView(t.getId(), t.getLabel(), t.isCompleted(), t.getSortOrder()))
+                    .toList();
+
+            List<GroupTaskSubmission> subs = subsByTask.getOrDefault(task.getId(), List.of());
+            boolean completedByMe = subs.stream()
+                    .anyMatch(s -> s.getUserId().equals(me.getId()) && s.isCompleted());
+            int completedCount = (int) subs.stream().filter(GroupTaskSubmission::isCompleted).count();
+
+            List<MemberView> assignees = parseIds(task.getAssigneeIds()).stream()
+                    .map(memberById::get)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            List<TaggedResourceView> tagged = parseIds(task.getTaggedResourceIds()).stream()
+                    .map(resourceMap::get)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            boolean canDelete = task.getCreatedById().equals(me.getId())
+                    || group.getCreatedById().equals(me.getId());
+
+            return new TaskView(
+                    task.getId(),
+                    group.getId(),
+                    task.getTaskType(),
+                    task.getTitle(),
+                    task.getDescription(),
+                    task.getPriority(),
+                    task.getDueAt(),
+                    task.getCreatedById(),
+                    author == null ? "Member" : author.getName(),
+                    canDelete,
+                    assignees,
+                    tagged,
+                    todoViews,
+                    completedByMe,
+                    completedCount,
+                    members.size(),
+                    task.getCreatedAt()
+            );
+        }).toList();
+
+        User groupCreator = allCreators.get(group.getCreatedById());
+        return new GroupDetail(
+                group.getId(),
+                group.getName(),
+                group.getDescription(),
+                group.getInviteCode(),
+                group.getCreatedById(),
+                groupCreator == null ? "Member" : groupCreator.getName(),
+                group.getCreatedAt(),
+                members,
+                taskViews
+        );
+    }
+
+    @Transactional
+    public GroupDetail createTask(
+            String email,
+            Long groupId,
+            String taskType,
+            String title,
+            String description,
+            String priority,
+            LocalDateTime dueAt,
+            List<Long> assigneeIds,
+            List<Long> taggedResourceIds,
+            List<String> todoItems
+    ) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+
+        String cleanTitle = title == null ? "" : title.trim();
+        if (cleanTitle.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task title is required");
+        }
+
+        String resolvedType = "TODO_LIST".equalsIgnoreCase(taskType) ? "TODO_LIST" : "ASSIGNMENT";
+        String resolvedPriority = List.of("LOW", "MEDIUM", "HIGH")
+                .contains(priority == null ? "" : priority.toUpperCase())
+                ? priority.toUpperCase()
+                : "MEDIUM";
+
+        GroupTask task = new GroupTask();
+        task.setGroupId(groupId);
+        task.setCreatedById(me.getId());
+        task.setTaskType(resolvedType);
+        task.setTitle(cleanTitle);
+        task.setDescription(description == null || description.isBlank() ? null : description.trim());
+        task.setPriority(resolvedPriority);
+        task.setDueAt(dueAt);
+
+        if (assigneeIds != null && !assigneeIds.isEmpty()) {
+            task.setAssigneeIds(assigneeIds.stream().filter(Objects::nonNull).distinct()
+                    .map(String::valueOf).collect(Collectors.joining(",")));
+        }
+
+        if (taggedResourceIds != null && !taggedResourceIds.isEmpty()) {
+            task.setTaggedResourceIds(taggedResourceIds.stream().filter(Objects::nonNull).distinct()
+                    .map(String::valueOf).collect(Collectors.joining(",")));
+        }
+
+        GroupTask saved = taskRepository.save(task);
+
+        if ("TODO_LIST".equals(resolvedType) && todoItems != null) {
+            int order = 0;
+            for (String label : todoItems) {
+                if (label != null && !label.trim().isEmpty()) {
+                    GroupTodoItem item = new GroupTodoItem();
+                    item.setTaskId(saved.getId());
+                    item.setLabel(label.trim());
+                    item.setCompleted(false);
+                    item.setSortOrder(order++);
+                    todoRepository.save(item);
+                }
+            }
+        }
+
+        for (GroupMember member : memberRepository.findByGroupId(groupId)) {
+            if (!member.getUserId().equals(me.getId())) {
+                notificationService.notifyUser(
+                        member.getUserId(),
+                        "GROUP_TASK",
+                        me.getName() + " posted \"" + saved.getTitle() + "\" in " + group.getName() + ".",
+                        null
+                );
+            }
+        }
+
+        return getGroupDetail(email, groupId);
+    }
+
+    @Transactional
+    public TodoItemView toggleTodoItem(String email, Long itemId) {
+        User me = findUser(email);
+        GroupTodoItem item = todoRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "To-do item not found"));
+        GroupTask task = taskRepository.findById(item.getTaskId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        requireMembership(task.getGroupId(), me.getId());
+
+        item.setCompleted(!item.isCompleted());
+        GroupTodoItem saved = todoRepository.save(item);
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder());
+    }
+
+    @Transactional
+    public TodoItemView addTodoItem(String email, Long taskId, String label) {
+        User me = findUser(email);
+        GroupTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        requireMembership(task.getGroupId(), me.getId());
+
+        String clean = label == null ? "" : label.trim();
+        if (clean.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Checklist item cannot be empty");
+        }
+
+        List<GroupTodoItem> existing = todoRepository.findByTaskIdInOrderBySortOrderAscIdAsc(List.of(taskId));
+        GroupTodoItem item = new GroupTodoItem();
+        item.setTaskId(taskId);
+        item.setLabel(clean);
+        item.setCompleted(false);
+        item.setSortOrder(existing.size());
+        GroupTodoItem saved = todoRepository.save(item);
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder());
+    }
+
+    @Transactional
+    public Map<String, Object> toggleTaskCompletion(String email, Long taskId) {
+        User me = findUser(email);
+        GroupTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        requireMembership(task.getGroupId(), me.getId());
+
+        GroupTaskSubmission sub = submissionRepository.findByTaskIdAndUserId(taskId, me.getId())
+                .orElseGet(() -> {
+                    GroupTaskSubmission created = new GroupTaskSubmission();
+                    created.setTaskId(taskId);
+                    created.setUserId(me.getId());
+                    created.setCompleted(false);
+                    return created;
+                });
+
+        sub.setCompleted(!sub.isCompleted());
+        submissionRepository.save(sub);
+
+        return Map.of("taskId", taskId, "completed", sub.isCompleted());
+    }
+
+    @Transactional
+    public void deleteTask(String email, Long taskId) {
+        User me = findUser(email);
+        GroupTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        StudyGroup group = findGroup(task.getGroupId());
+
+        if (!task.getCreatedById().equals(me.getId()) && !group.getCreatedById().equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete this task");
+        }
+
+        todoRepository.deleteByTaskId(taskId);
+        submissionRepository.deleteByTaskId(taskId);
+        taskRepository.delete(task);
+    }
+
+    private Map<Long, TaggedResourceView> loadTaggedResources(List<GroupTask> tasks) {
+        Set<Long> ids = tasks.stream()
+                .flatMap(t -> parseIds(t.getTaggedResourceIds()).stream())
+                .collect(Collectors.toSet());
+        if (ids.isEmpty()) return Map.of();
+
+        Map<Long, TaggedResourceView> map = new HashMap<>();
+        for (StudyResource r : resourceRepository.findAllById(ids)) {
+            map.put(r.getId(), new TaggedResourceView(r.getId(), r.getTitle(), r.getOriginalFilename()));
+        }
+        return map;
+    }
+
+    private static List<Long> parseIds(String csv) {
+        if (csv == null || csv.isBlank()) return List.of();
+        List<Long> result = new ArrayList<>();
+        for (String part : Arrays.asList(csv.split(","))) {
+            try {
+                long val = Long.parseLong(part.trim());
+                result.add(val);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return result;
+    }
+}

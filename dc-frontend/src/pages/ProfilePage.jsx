@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useResources } from '../context/ResourceContext';
-import { getResourceFileBlob } from '../services/api';
-import { formatCredits } from '../utils/credits';
+import { resolveResourceUrl } from '../services/api';
 import '../styles/ProfilePage.css';
 
 function formatDate(value) {
@@ -12,7 +11,7 @@ function formatDate(value) {
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
-  const { myUploads, totalCredits, deleteResource, loading, error } = useResources();
+  const { myUploads, deleteResource } = useResources();
   const imageInput = useRef(null);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
@@ -20,8 +19,6 @@ export default function ProfilePage() {
   const [profileImage, setProfileImage] = useState(user?.profileImage || '');
   const [imageError, setImageError] = useState('');
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [semesterFilter, setSemesterFilter] = useState('All');
 
   const displayName = user?.name?.trim() || 'Recile User';
   const instituteName =
@@ -33,11 +30,14 @@ export default function ProfilePage() {
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('') || 'U';
 
   const visibleUploads = useMemo(() => myUploads.filter((item) => {
-    const matchesSearch = item.title.toLowerCase().includes(search.trim().toLowerCase());
-    const matchesType = typeFilter === 'All' || item.type === typeFilter;
-    const matchesSemester = semesterFilter === 'All' || item.semester === semesterFilter;
-    return matchesSearch && matchesType && matchesSemester;
-  }), [myUploads, search, typeFilter, semesterFilter]);
+    const query = search.trim().toLowerCase();
+    if (!query) return true;
+    return [item.title, item.originalFilename]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
+  }), [myUploads, search]);
 
   function startEditing() {
     setName(user?.name || '');
@@ -76,37 +76,25 @@ export default function ProfilePage() {
 
   async function openResource(item, action = 'preview') {
     try {
-      const blob = await getResourceFileBlob(item.id, action);
-      const url = window.URL.createObjectURL(blob);
-
+      const target = await resolveResourceUrl(item.id, action);
       if (action === 'download') {
         const link = document.createElement('a');
-        link.href = url;
+        link.href = target.url;
         link.download = item.originalFilename || 'resource';
         document.body.appendChild(link);
         link.click();
         link.remove();
       } else {
-        window.open(url, '_blank', 'noopener,noreferrer');
+        window.open(target.url, '_blank', 'noopener,noreferrer');
       }
-
-      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      if (target.revoke) setTimeout(target.revoke, 60000);
     } catch (error) {
       alert(error.message || 'Unable to open resource.');
     }
   }
 
-  // Original upload  -> deletes the file for everyone.
-  // Duplicate upload -> removes only this user's contribution and credits;
-  //                     the file stays in the library.
   async function handleDelete(item) {
-    const isDuplicate = item.contributionType === 'DUPLICATE_SOURCE';
-
-    const message = isDuplicate
-      ? `Remove your contribution to "${item.title}"?\n\nYou will lose ${formatCredits(item.creditsEarned)} credits. The file stays in the library because it was uploaded by someone else first.`
-      : `Delete "${item.title}"?\n\nThe file will be removed from the library for everyone.`;
-
-    if (!window.confirm(message)) return;
+    if (!window.confirm(`Delete "${item.title}"?\n\nThe file will be removed from the library for everyone.`)) return;
 
     try {
       await deleteResource(item.id);
@@ -138,13 +126,8 @@ export default function ProfilePage() {
             <span><span aria-hidden="true">▦</span>{instituteName || 'Institute not provided'}</span>
           </div>
           {user?.mobile && <p className="profile-summary-mobile">Mobile: {user.mobile}</p>}
-          <p className="profile-credit-badge">
-            <span aria-hidden="true">★</span>
-            Total credits: <strong>{formatCredits(totalCredits)}</strong>
-          </p>
         </div>
         <button className="profile-edit-button" type="button" onClick={startEditing}>✎ <span>Edit Profile</span></button>
-
       </section>
 
       {editing && (
@@ -177,12 +160,10 @@ export default function ProfilePage() {
         </div>
         <div className="my-uploads-toolbar">
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your uploads..." aria-label="Search your uploads" />
-          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} aria-label="Filter by type"><option>All</option><option>Notes</option><option>QP</option><option>Video</option><option>Other</option></select>
-          <select value={semesterFilter} onChange={(event) => setSemesterFilter(event.target.value)} aria-label="Filter by semester"><option>All</option>{[1,2,3,4,5,6,7,8].map((n) => <option key={n} value={`Semester ${n}`}>Semester {n}</option>)}</select>
         </div>
         {visibleUploads.length ? (
-          <div className="my-uploads-table-wrap"><table className="my-uploads-table"><thead><tr><th>#</th><th>Title</th><th>Type</th><th>Subject</th><th>Semester</th><th>Upload Date</th><th>Credits</th><th>Actions</th></tr></thead>
-            <tbody>{visibleUploads.map((item, index) => <tr key={item.id}><td>{index + 1}</td><td><span className="my-upload-file-mark">{(item.originalFilename?.split('.').pop() || 'FILE').toUpperCase().slice(0, 3)}</span>{item.title}</td><td><span className={`my-upload-type type-${(item.type || '').toLowerCase()}`}>{item.type || "—"}</span></td><td>{item.subject || '—'}</td><td>{item.semester || '—'}</td><td>{formatDate(item.uploadedAt)}</td><td className="my-upload-credits">+{formatCredits(item.creditsEarned)}{item.contributionType === 'DUPLICATE_SOURCE' && <small>duplicate</small>}</td><td className="my-upload-actions">
+          <div className="my-uploads-table-wrap"><table className="my-uploads-table"><thead><tr><th>#</th><th>Resource Name</th><th>File</th><th>Upload Date</th><th>Actions</th></tr></thead>
+            <tbody>{visibleUploads.map((item, index) => <tr key={item.id}><td>{index + 1}</td><td><span className="my-upload-file-mark">{(item.originalFilename?.split('.').pop() || 'FILE').toUpperCase().slice(0, 3)}</span>{item.title}</td><td>{item.originalFilename || '—'}</td><td>{formatDate(item.uploadedAt)}</td><td className="my-upload-actions">
               <button
                 className="my-upload-action"
                 type="button"
@@ -207,14 +188,14 @@ export default function ProfilePage() {
                 className="my-upload-action delete"
                 type="button"
                 onClick={() => handleDelete(item)}
-                title={item.contributionType === 'DUPLICATE_SOURCE' ? 'Remove my contribution' : 'Delete'}
-                aria-label={item.contributionType === 'DUPLICATE_SOURCE' ? 'Remove my contribution' : 'Delete'}
+                title="Delete"
+                aria-label="Delete"
               >
                 🗑
               </button>
             </td></tr>)}</tbody>
           </table></div>
-        ) : <div className="my-uploads-empty"><div>⇧</div><h3>{myUploads.length ? 'No matching uploads' : 'You have not uploaded anything yet'}</h3><p>{myUploads.length ? 'Try changing your search or filters.' : 'Your uploaded notes and study materials will appear here.'}</p></div>}
+        ) : <div className="my-uploads-empty"><div>⇧</div><h3>{myUploads.length ? 'No matching uploads' : 'You have not uploaded anything yet'}</h3><p>{myUploads.length ? 'Try changing your search.' : 'Your uploaded resources will appear here.'}</p></div>}
         <div className="my-uploads-footer"><span>Showing {visibleUploads.length} of {myUploads.length} uploads</span></div>
       </section>
     </main>

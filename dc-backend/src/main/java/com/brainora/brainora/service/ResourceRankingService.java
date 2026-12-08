@@ -12,12 +12,10 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.brainora.brainora.entity.Contribution;
 import com.brainora.brainora.entity.ResourceReview;
 import com.brainora.brainora.entity.ResourceView;
 import com.brainora.brainora.entity.StudyResource;
 import com.brainora.brainora.entity.User;
-import com.brainora.brainora.repository.ContributionRepository;
 import com.brainora.brainora.repository.ResourceReviewRepository;
 import com.brainora.brainora.repository.ResourceViewRepository;
 import com.brainora.brainora.repository.StudyResourceRepository;
@@ -70,20 +68,17 @@ public class ResourceRankingService {
     private final StudyResourceRepository resourceRepository;
     private final ResourceReviewRepository reviewRepository;
     private final ResourceViewRepository viewRepository;
-    private final ContributionRepository contributionRepository;
     private final UserRepository userRepository;
 
     public ResourceRankingService(
             StudyResourceRepository resourceRepository,
             ResourceReviewRepository reviewRepository,
             ResourceViewRepository viewRepository,
-            ContributionRepository contributionRepository,
             UserRepository userRepository
     ) {
         this.resourceRepository = resourceRepository;
         this.reviewRepository = reviewRepository;
         this.viewRepository = viewRepository;
-        this.contributionRepository = contributionRepository;
         this.userRepository = userRepository;
     }
 
@@ -112,18 +107,12 @@ public class ResourceRankingService {
                 .orElse(null);
 
         Set<Long> viewed = new HashSet<>();
-        Set<Long> contributed = new HashSet<>();
         Map<Long, Integer> myRatings = new HashMap<>();
 
         if (userId != null) {
 
             for (ResourceView view : viewRepository.findByUserId(userId)) {
                 viewed.add(view.getResourceId());
-            }
-
-            for (Contribution contribution : contributionRepository
-                    .findByStudent_EmailOrderByContributedAtDesc(email)) {
-                contributed.add(contribution.getResourceId());
             }
 
             for (ResourceReview review : reviewRepository.findAll()) {
@@ -194,9 +183,8 @@ public class ResourceRankingService {
 
                 boolean featured = rank <= TOP_N && (entry.eligible || !anyEligible);
 
-                boolean isMine = contributed.contains(id)
-                        || (userId != null
-                                && entry.resource.getUploader().getId().equals(userId));
+                boolean isMine = userId != null
+                        && entry.resource.getUploader().getId().equals(userId);
 
                 boolean wasViewed = viewed.contains(id);
 

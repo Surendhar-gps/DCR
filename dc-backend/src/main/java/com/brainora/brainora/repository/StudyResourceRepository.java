@@ -23,7 +23,4 @@ public interface StudyResourceRepository
             String email
     );
 
-    // Find a resource using its SHA-256 hash
-    Optional<StudyResource> findByFileHash(String fileHash);
-
 }

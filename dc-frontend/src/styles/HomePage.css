@@ -21,7 +21,7 @@
   font-size: clamp(40px, 4.0vw, 80px);
   line-height: 1.02;
   letter-spacing: -2.5px;
-  color: #079b96;
+  color: #6b6fd8;
   font-weight: 900;
   font-style: italic;
   overflow-wrap: break-word;
@@ -86,10 +86,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 1.6vw, 30px);
   padding: clamp(12px, 1.2vw, 23px);
-  border: 1px solid #e6f1f2;
+  border: 1px solid #e3e8f8;
   border-radius: clamp(22px, 1.8vw, 34px);
   background: rgba(255,255,255,.5);
-  box-shadow: 0 8px 22px rgba(42,137,143,.05);
+  box-shadow: 0 8px 22px rgba(154, 156, 234,.05);
   position: relative;
   margin-top: -2px;
 }
@@ -99,18 +99,18 @@
   align-items: center;
   gap: clamp(14px, 1.45vw, 27px);
   padding: 0 clamp(14px, 1.4vw, 26px);
-  border: 1px solid #e7f0f1;
+  border: 1px solid #e3e8f8;
   border-radius: clamp(20px, 1.6vw, 30px);
   background: rgba(255,255,255,.92);
   color: inherit;
   text-decoration: none;
-  box-shadow: 0 6px 18px rgba(7, 143, 137, 0.1);
+  box-shadow: 0 6px 18px rgba(154, 156, 234, 0.1);
   transition: transform .18s, box-shadow .18s, border-color .18s;
 }
 .quick-card:hover {
   transform: translateY(-3px);
-  border-color: #b7e9e4;
-  box-shadow: 0 10px 22px rgba(33,132,137,.12);
+  border-color: #A2B9EE;
+  box-shadow: 0 10px 22px rgba(154, 156, 234,.12);
 }
 .quick-icon {
   width: clamp(62px, 4.9vw, 92px);
@@ -119,8 +119,8 @@
   display: grid;
   place-items: center;
   border-radius: clamp(22px, 1.7vw, 32px);
-  background: #e3f8f4;
-  color: #079b94;
+  background: #eef0fd;
+  color: #6b6fd8;
 }
 .quick-icon svg { width: 65%; height: 65%; }
 .quick-card h2 { margin: 0 0 8px; font-size: clamp(18px, 1.33vw, 25px); font-weight: 700; color: #0c1722; }
@@ -171,7 +171,7 @@
 .home-notes {
   margin: 26px 0 0;
   padding: 22px 26px;
-  border: 1px solid #dcebed;
+  border: 1px solid #dce2f5;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.92);
 }
@@ -207,7 +207,7 @@
 }
 
 .home-notes-head a {
-  color: #078f89;
+  color: #6b6fd8;
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -231,7 +231,7 @@
   border-radius: 10px;
 }
 
-.home-notes li.unread { background: #f1fbf9; }
+.home-notes li.unread { background: #f4f7ff; }
 
 .home-notes-dot {
   flex: none;

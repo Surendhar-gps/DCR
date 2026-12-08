@@ -163,32 +163,47 @@ export const CalendarCheckIcon = (props) => (
   </Svg>
 );
 
-// Credit System tab: a coin
-export const CreditsIcon = (props) => (
+// Chat tab: speech bubble
+export const ChatIcon = (props) => (
   <Svg {...props}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M14.8 9.2c-.6-.8-1.6-1.2-2.8-1.2-1.7 0-2.8.9-2.8 2.1 0 3 5.8 1.4 5.8 4.4 0 1.2-1.2 2.1-3 2.1-1.3 0-2.4-.5-3-1.4" />
-    <path d="M12 6.5V8m0 8v1.5" />
+    <path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 21l1.9-5.3A8.5 8.5 0 1 1 21 11.5Z" />
   </Svg>
 );
 
-// Time for Solving tab: a speech bubble with a question mark
-export const SolveIcon = (props) => (
+// Recile AI tab: sparkles
+export const SparklesIcon = (props) => (
   <Svg {...props}>
-    <path d="M7.9 20A9 9 0 1 0 4 16.1L2.5 21.5Z" />
-    <path d="M9.1 9.2a3 3 0 0 1 5.8 1c0 2-2.9 2.6-2.9 2.6" />
-    <path d="M12 16.8h.01" />
+    <path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
+    <path d="M19 3v3M20.5 4.5h-3M5 18v2M6 19H4" />
   </Svg>
 );
 
-// Leaderboard tab: a trophy
-export const TrophyIcon = (props) => (
+// Groups / Classrooms tab: users
+export const GroupsIcon = (props) => (
   <Svg {...props}>
-    <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-    <path d="M8 6H5a1 1 0 0 0-1 1c0 2.5 1.6 4 4 4" />
-    <path d="M16 6h3a1 1 0 0 1 1 1c0 2.5-1.6 4-4 4" />
-    <path d="M12 13v4" />
-    <path d="M8.5 20h7" />
-    <path d="M10 17h4v3h-4z" />
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Svg>
+);
+
+// Reminders tab: clock / alarm
+export const ReminderIcon = (props) => (
+  <Svg {...props}>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2.5" />
+    <path d="M5 3 2 6M22 6l-3-3" />
+  </Svg>
+);
+
+// Floating Chatbot icon
+export const BotIcon = (props) => (
+  <Svg {...props}>
+    <rect x="4" y="8" width="16" height="11" rx="3" />
+    <path d="M12 8V4" />
+    <circle cx="12" cy="3" r="1" />
+    <path d="M9 13h.01M15 13h.01" />
+    <path d="M9 16h6" />
   </Svg>
 );

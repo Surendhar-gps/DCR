@@ -2,8 +2,8 @@
    Everything is scoped under .auth-page so it cannot affect other pages. */
 
 .auth-page {
-  --teal: #22c5b8;
-  --teal-dark: #079f98;
+  --teal: #9A9CEA;
+  --teal-dark: #6b6fd8;
   --ink: #102b32;
   --muted: #61737d;
   position: relative;
@@ -15,8 +15,8 @@
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: var(--ink);
   background:
-    radial-gradient(ellipse at 49% 47%, rgba(194, 255, 246, .42), transparent 38%),
-    linear-gradient(115deg, #f7ffff 0%, #ffffff 53%, #f5fffd 100%);
+    radial-gradient(ellipse at 49% 47%, rgba(173, 238, 226, .42), transparent 38%),
+    linear-gradient(115deg, #f6f7ff 0%, #ffffff 53%, #f2fcf9 100%);
 }
 
 /* ---------- decorative waves ---------- */
@@ -35,7 +35,7 @@
   top: -8vw; left: -9vw;
   border-radius: 0 0 68% 0 / 0 0 76% 0;
   transform: rotate(-9deg);
-  background: linear-gradient(135deg, #baf8ee 5%, #65ded2 42%, rgba(225,255,251,.55) 73%, transparent 100%);
+  background: linear-gradient(135deg, #ADEEE2 5%, #A2B9EE 42%, rgba(162,220,238,.55) 73%, transparent 100%);
   clip-path: ellipse(72% 58% at 27% 12%);
 }
 .auth-page .wave.bottom {
@@ -43,15 +43,15 @@
   width: 68vw; height: 40vw;
   transform: rotate(-9deg);
   border-radius: 70% 0 0 0;
-  background: linear-gradient(315deg, #61d9cd 0%, #a9f1e8 40%, rgba(229,255,251,.55) 72%, transparent 100%);
+  background: linear-gradient(315deg, #A2DCEE 0%, #ADEEE2 40%, rgba(173,238,226,.55) 72%, transparent 100%);
   clip-path: ellipse(70% 56% at 76% 90%);
 }
 
 /* ---------- the card ---------- */
 .auth-card {
-  border: 1px solid rgba(183, 214, 218, .9);
+  border: 1px solid rgba(198, 206, 240, .9);
   background: rgba(255, 255, 255, .70);
-  box-shadow: 0 18px 48px rgba(37, 174, 164, .16), 0 3px 10px rgba(25, 72, 78, .06);
+  box-shadow: 0 18px 48px rgba(154, 156, 234, .16), 0 3px 10px rgba(82, 88, 142, .06);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   text-align: center;
@@ -92,15 +92,15 @@
   gap: 17px;
   padding: 0 20px;
   margin: 0 0 13px;
-  border: 1.8px solid #b9cfd4;
+  border: 1.8px solid #c6cef0;
   border-radius: 14px;
   background: rgba(255, 255, 255, .86);
-  box-shadow: 0 2px 5px rgba(31, 91, 96, .06);
+  box-shadow: 0 2px 5px rgba(82, 88, 142, .06);
   transition: border-color .2s, box-shadow .2s;
 }
 .auth-page .field:focus-within {
-  border-color: #43d1c5;
-  box-shadow: 0 0 0 3px rgba(67, 209, 197, .13);
+  border-color: #9A9CEA;
+  box-shadow: 0 0 0 3px rgba(154, 156, 234, .13);
 }
 .auth-page .field > svg { width: 24px; height: 24px; flex: 0 0 auto; color: #182a2e; }
 .auth-card.register .field { gap: 15px; padding: 0 18px; background: rgba(255,255,255,.88); }
@@ -146,12 +146,12 @@
   font: inherit;
   font-size: 18px;
   font-weight: 700;
-  background: linear-gradient(105deg, #55d8cf 0%, #2cc9bd 100%);
-  box-shadow: 0 7px 16px rgba(36, 190, 179, .18);
+  background: linear-gradient(105deg, #9A9CEA 0%, #A2B9EE 100%);
+  box-shadow: 0 7px 16px rgba(154, 156, 234, .18);
   transition: transform .15s, filter .15s, box-shadow .15s;
 }
 .auth-card.register .auth-button { height: 51px; font-size: 19px; }
-.auth-button:hover:not(:disabled) { filter: brightness(1.025); box-shadow: 0 9px 20px rgba(36,190,179,.24); }
+.auth-button:hover:not(:disabled) { filter: brightness(1.025); box-shadow: 0 9px 20px rgba(154, 156, 234,.24); }
 .auth-button:active:not(:disabled) { transform: translateY(1px); }
 .auth-button:disabled { opacity: .7; cursor: not-allowed; }   /* shown while waiting for the server */
 .auth-button .arrow { margin-left: 10px; font-size: 26px; vertical-align: -1px; }
@@ -175,7 +175,7 @@
 .auth-card.register .error { font-size: 14px; gap: 13px; min-height: 40px; padding: 8px 17px; margin-top: 15px; }
 
 /* ---------- footers ---------- */
-.auth-page a { color: #079f98; text-decoration: none; font-weight: 600; }
+.auth-page a { color: #6b6fd8; text-decoration: none; font-weight: 600; }
 .auth-page a:hover { text-decoration: underline; }
 
 .divider {

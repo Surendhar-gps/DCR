@@ -11,7 +11,6 @@ import com.brainora.brainora.entity.ResourceReview;
 import com.brainora.brainora.entity.ResourceView;
 import com.brainora.brainora.entity.StudyResource;
 import com.brainora.brainora.entity.User;
-import com.brainora.brainora.repository.ContributionRepository;
 import com.brainora.brainora.repository.ResourceReviewRepository;
 import com.brainora.brainora.repository.ResourceViewRepository;
 import com.brainora.brainora.repository.StudyResourceRepository;
@@ -24,20 +23,17 @@ public class ReviewService {
     private final ResourceViewRepository viewRepository;
     private final StudyResourceRepository resourceRepository;
     private final UserRepository userRepository;
-    private final ContributionRepository contributionRepository;
 
     public ReviewService(
             ResourceReviewRepository reviewRepository,
             ResourceViewRepository viewRepository,
             StudyResourceRepository resourceRepository,
-            UserRepository userRepository,
-            ContributionRepository contributionRepository
+            UserRepository userRepository
     ) {
         this.reviewRepository = reviewRepository;
         this.viewRepository = viewRepository;
         this.resourceRepository = resourceRepository;
         this.userRepository = userRepository;
-        this.contributionRepository = contributionRepository;
     }
 
     // Result sent back after a rating is saved
@@ -91,13 +87,10 @@ public class ReviewService {
                         "User not found"
                 ));
 
-        // You cannot rate your own upload, or a file you also uploaded.
+        // You cannot rate your own upload.
         boolean isOwner = resource.getUploader().getId().equals(user.getId());
 
-        boolean contributed = contributionRepository
-                .existsByResourceIdAndStudent_Id(resourceId, user.getId());
-
-        if (isOwner || contributed) {
+        if (isOwner) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You cannot rate a resource you uploaded."

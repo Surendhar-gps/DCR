@@ -29,12 +29,12 @@ function actionFor(item) {
     return { to: "/upload", label: "Upload it" };
   }
 
-  if (item.type === "ANSWER") {
-    return { to: "/solve", label: "View answers" };
+  if (item.type === "REMINDER") {
+    return { to: "/reminders", label: "View reminders" };
   }
 
-  if (item.type === "QUESTION") {
-    return { to: "/solve", label: "Solve it" };
+  if (item.type === "GROUP_INVITE" || item.type === "GROUP_TASK") {
+    return { to: "/groups", label: "Open groups" };
   }
 
   return null;
@@ -77,8 +77,7 @@ export default function NotificationsPage() {
           <div className="learn-empty">
             <span>No notifications yet</span>
             <p>
-              When someone requests a resource or answers your question, it
-              shows up here.
+              Reminders, group tasks, and resource requests will show up here.
             </p>
 
             <button

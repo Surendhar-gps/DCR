@@ -30,8 +30,6 @@ public class User {
     @Enumerated(EnumType.STRING)               // store "STUDENT" as text, not as a number
     private Role role;
 
-    private int creditBalance = 0;             // new users start with 0 credits
-
     // JPA needs getters and setters to read and write the fields
     public Long getId() { return id; }
     public String getName() { return name; }
@@ -44,6 +42,4 @@ public class User {
     public void setCampus(String campus) { this.campus = campus; }
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
-    public int getCreditBalance() { return creditBalance; }
-    public void setCreditBalance(int creditBalance) { this.creditBalance = creditBalance; }
 }

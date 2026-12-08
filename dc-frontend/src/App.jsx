@@ -19,14 +19,16 @@ import HomePage from "./pages/HomePage";
 import ComingSoonPage from "./pages/ComingSoonPage";
 import DashboardPage from "./pages/DashboardPage";
 import ProfilePage from "./pages/ProfilePage";
-import CreditsPage from "./pages/CreditsPage";
-import SolvePage from "./pages/SolvePage";
-import LeaderboardPage from "./pages/LeaderboardPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import UploadResourcePage from "./pages/UploadResourcePage";
 import LearnPage from "./pages/LearnPage";
 import TrackPage from "./pages/TrackPage";
 import ResourcesPage from "./pages/ResourcesPage";
+import ChatPage from "./pages/ChatPage";
+import RecileAiPage from "./pages/RecileAiPage";
+import GroupsPage from "./pages/GroupsPage";
+import RemindersPage from "./pages/RemindersPage";
+
 function ProtectedLayout() {
   const { user } = useAuth();
 
@@ -46,8 +48,6 @@ function UploadResourceRoute() {
   const { refreshResources } = useResources();
 
   async function handleUpload() {
-    // Reload resources, uploads and total credits. The upload page stays
-    // open so the user can read the "you earned X credits" message.
     await refreshResources();
   }
 
@@ -72,48 +72,25 @@ function AppRoutes() {
 
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/dashboard" element={<DashboardPage title="Dashboard" />} />
+        <Route path="/profile" element={<ProfilePage title="Profile" />} />
 
-        <Route
-          path="/dashboard"
-          element={<DashboardPage title="Dashboard" />}
-        />
-
-        <Route
-          path="/profile"
-          element={<ProfilePage title="Profile" />}
-        />
         <Route path="/learn" element={<LearnPage />} />
-<Route path="/learn/subject" element={<LearnSubjectPage />} />
-<Route path="/learn/beyond" element={<LearnBeyondPage />} />
+        <Route path="/learn/subject" element={<LearnSubjectPage />} />
+        <Route path="/learn/beyond" element={<LearnBeyondPage />} />
+        <Route path="/resources" element={<Navigate to="/learn" replace />} />
+        <Route path="/upload" element={<UploadResourceRoute />} />
 
-        <Route
-          path="/settings"
-          element={<ComingSoonPage title="Settings" />}
-        />
+        <Route path="/chat" element={<ChatPage />} />
+        <Route path="/recile-ai" element={<RecileAiPage />} />
+        <Route path="/groups" element={<GroupsPage />} />
+        <Route path="/groups/join/:inviteCode" element={<GroupsPage />} />
+        <Route path="/reminders" element={<RemindersPage />} />
 
-        <Route
-  path="/resources"
-  element={<Navigate to="/learn" replace />}
-/>
-
-        <Route
-          path="/upload"
-          element={<UploadResourceRoute />}
-        />
-
-        <Route
-  path="/learn"
-  element={<LearnPage />}
-/>
         <Route path="/tracking" element={<TrackPage />} />
-
-        <Route path="/credits" element={<CreditsPage />} />
-        <Route path="/solve" element={<SolvePage />} />
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
-
-        {/* Notifications and Stay Updated are two separate pages */}
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/updates" element={<ResourcesPage />} />
+        <Route path="/settings" element={<ComingSoonPage title="Settings" />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

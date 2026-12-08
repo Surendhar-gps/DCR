@@ -1,2 +1,21 @@
+:root {
+  --palette-primary: #9A9CEA;
+  --palette-secondary: #A2B9EE;
+  --palette-sky: #A2DCEE;
+  --palette-mint: #ADEEE2;
+
+  --accent-color: #6b6fd8;
+  --accent-solid: #9A9CEA;
+  --border-color: #dce2f5;
+  --surface: #ffffff;
+  --surface-secondary: #f2f5ff;
+  --text-primary: #14252c;
+  --text-secondary: #536675;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; }
+body {
+  margin: 0;
+  color: var(--text-primary);
+  background: linear-gradient(125deg, #f6f7ff 0%, #ffffff 52%, #f1fcf9 100%);
+}

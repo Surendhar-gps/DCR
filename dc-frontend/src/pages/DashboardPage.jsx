@@ -10,30 +10,30 @@ function DashboardArt() {
     >
       <defs>
         <linearGradient id="dash-screen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f9ffff" />
-          <stop offset="1" stopColor="#d9f7f4" />
+          <stop offset="0" stopColor="#f8f9ff" />
+          <stop offset="1" stopColor="#ADEEE2" />
         </linearGradient>
         <linearGradient id="dash-laptop" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#314b5f" />
-          <stop offset="1" stopColor="#142c3e" />
+          <stop offset="0" stopColor="#43477c" />
+          <stop offset="1" stopColor="#1d2248" />
         </linearGradient>
         <linearGradient id="dash-book" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#38d0c5" />
-          <stop offset="1" stopColor="#078e88" />
+          <stop offset="0" stopColor="#9A9CEA" />
+          <stop offset="1" stopColor="#A2B9EE" />
         </linearGradient>
       </defs>
 
       {/* Soft background and ground shadow */}
-      <circle cx="420" cy="205" r="190" fill="#e4f8f6" />
-      <ellipse cx="390" cy="416" rx="355" ry="28" fill="#d9f4f1" />
+      <circle cx="420" cy="205" r="190" fill="#eef2ff" />
+      <ellipse cx="390" cy="416" rx="355" ry="28" fill="#e5f7f3" />
 
       {/* Books */}
       <g transform="translate(65 320)">
         <path d="M10 26 Q10 8 30 8 H205 Q222 8 226 24 V56 H30 Q10 56 10 40Z" fill="url(#dash-book)" />
-        <path d="M25 18 H207 Q216 18 220 27 L214 40 H27 Q17 40 17 31Z" fill="#50d9cf" />
-        <path d="M28 56 H220 V78 Q220 88 206 88 H28 Q10 88 10 74V68Q10 56 28 56Z" fill="#fff" stroke="#b8dadd" strokeWidth="3" />
-        <path d="M28 64 H211" stroke="#d8e7e9" strokeWidth="3" />
-        <path d="M18 89 H226 V108 Q226 119 209 119 H23 Q5 119 5 103V101Q5 89 18 89Z" fill="#087f7b" />
+        <path d="M25 18 H207 Q216 18 220 27 L214 40 H27 Q17 40 17 31Z" fill="#A2DCEE" />
+        <path d="M28 56 H220 V78 Q220 88 206 88 H28 Q10 88 10 74V68Q10 56 28 56Z" fill="#fff" stroke="#c8d1f2" strokeWidth="3" />
+        <path d="M28 64 H211" stroke="#dce2f8" strokeWidth="3" />
+        <path d="M18 89 H226 V108 Q226 119 209 119 H23 Q5 119 5 103V101Q5 89 18 89Z" fill="#9A9CEA" />
         <path d="M26 94 H215 V108 H26Z" fill="#f8ffff" />
       </g>
 
@@ -43,7 +43,7 @@ function DashboardArt() {
         <path d="M123 37 Q163 34 159 76 Q155 103 119 96" fill="none" stroke="#d7e8e9" strokeWidth="12" />
         <path d="M123 37 Q154 38 149 72 Q145 88 121 86" fill="none" stroke="#f8ffff" strokeWidth="7" />
         <ellipse cx="77" cy="15" rx="47" ry="7" fill="#d5e9e8" />
-        <ellipse cx="77" cy="13" rx="43" ry="5" fill="#087f7b" />
+        <ellipse cx="77" cy="13" rx="43" ry="5" fill="#9A9CEA" />
         <path d="M60 -3 Q44 -28 60 -47 M84 -5 Q70 -30 88 -54" fill="none" stroke="#9abfca" strokeWidth="5" strokeLinecap="round" />
       </g>
 

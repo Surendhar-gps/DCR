@@ -1,7 +1,6 @@
 package com.brainora.brainora.controller;
 import com.brainora.brainora.dto.ResourceResponse;
 import com.brainora.brainora.entity.StudyResource;
-import com.brainora.brainora.service.CreditService;
 import com.brainora.brainora.service.PreviewTokenService;
 import com.brainora.brainora.service.StudyResourceService;
 
@@ -45,41 +44,29 @@ public class StudyResourceController {
 
     private final PreviewTokenService previewTokenService;
 
-    private final CreditService creditService;
-
     public StudyResourceController(
             StudyResourceService resourceService,
-            PreviewTokenService previewTokenService,
-            CreditService creditService
+            PreviewTokenService previewTokenService
     ) {
         this.resourceService = resourceService;
         this.previewTokenService = previewTokenService;
-        this.creditService = creditService;
     }
 
-    // Every way of opening a file goes through here:
-    //  - 410 "Resource unavailable" if the file is missing (nothing is charged)
-    //  - 402 if the student has no free access left and not enough credits
-    //  - otherwise the first open of a resource uses a free access or
-    //    2.5 credits; opening it again is free.
+    // Verify resource exists and file is available before opening.
     private void authorizeAccess(Long id, Authentication authentication) {
-
-        StudyResource resource = resourceService.getResource(id); // 404 if gone
-
+        StudyResource resource = resourceService.getResource(id);
         resourceService.requireAvailable(resource);
-
-        creditService.chargeForAccess(id, authentication.getName());
     }
 
-    // Upload resource
+    // Upload resource (Name + File required; metadata optional)
     @PostMapping(
             value = "/upload",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<?> uploadResource(
             @RequestParam("title") String title,
-            @RequestParam("department") String department,
-            @RequestParam("type") String type,
+            @RequestParam(value = "department", required = false) String department,
+            @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "semester", required = false) String semester,
             @RequestParam(value = "subject", required = false) String subject,
             @RequestParam(value = "description", required = false) String description,
@@ -99,25 +86,10 @@ public class StudyResourceController {
                 );
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("duplicate", result.duplicate());
         body.put("message", result.message());
-        body.put("creditsAwarded", result.creditsAwarded());
-        body.put("totalCredits", result.totalCredits());
         body.put("resource", result.resource());
 
-        // 201 = new resource stored, 200 = duplicate (credits given),
-        // 409 = duplicate that earns no credits (you already uploaded it)
-        HttpStatus status;
-
-        if (!result.duplicate()) {
-            status = HttpStatus.CREATED;
-        } else if (result.creditsAwarded().signum() > 0) {
-            status = HttpStatus.OK;
-        } else {
-            status = HttpStatus.CONFLICT;
-        }
-
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     // Get all resources

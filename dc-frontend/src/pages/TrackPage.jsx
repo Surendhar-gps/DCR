@@ -12,71 +12,58 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useResources } from "../context/ResourceContext";
-import { formatCredits } from "../utils/credits";
 import "../styles/LearnPage.css";
 import "../styles/TrackPage.css";
 
-const TYPE_STYLES = {
-  notes: { label: "Notes", color: "#4f7cf0" },
-  qp: { label: "Question Papers", color: "#e05b5b" },
-  assignment: { label: "Assignments", color: "#e4a62b" },
-  video: { label: "Videos", color: "#23a681" },
-  other: { label: "Other", color: "#9aa3af" },
+const FORMAT_STYLES = {
+  pdf: { label: "PDF", color: "#9A9CEA" },
+  doc: { label: "Word Docs", color: "#A2B9EE" },
+  ppt: { label: "Slides", color: "#A2DCEE" },
+  mp4: { label: "Videos", color: "#ADEEE2" },
+  other: { label: "Other", color: "#7B85B8" },
 };
 
-function typeKey(type) {
-  return (type || "other")
-    .toString()
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
+function formatKey(filename) {
+  const ext = (filename || "").split(".").pop().toLowerCase();
+  if (ext === "pdf") return "pdf";
+  if (ext === "doc" || ext === "docx") return "doc";
+  if (ext === "ppt" || ext === "pptx") return "ppt";
+  if (ext === "mp4") return "mp4";
+  return "other";
 }
 
 function startOfWeek(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // Monday
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d;
 }
 
 const WEEKS = 6;
 
 export default function TrackPage() {
-  const { myUploads = [], totalCredits = 0, loading, error } = useResources();
+  const { myUploads = [], resources = [], loading, error } = useResources();
 
-  // Files this student uploaded first (duplicates are not counted as uploads).
-  const originals = useMemo(
-    () => myUploads.filter((item) => item.contributionType !== "DUPLICATE_SOURCE"),
-    [myUploads]
-  );
+  const totalSizeMb = useMemo(() => {
+    const bytes = myUploads.reduce((sum, item) => sum + (Number(item.fileSize) || 0), 0);
+    return (bytes / (1024 * 1024)).toFixed(1);
+  }, [myUploads]);
 
-  const subjectsCovered = useMemo(
-    () =>
-      new Set(
-        myUploads
-          .map((item) => (item.subject || "").trim().toLowerCase())
-          .filter(Boolean)
-      ).size,
-    [myUploads]
-  );
-
-  // Contribution breakdown by resource type
   const breakdown = useMemo(() => {
     const counts = new Map();
 
     myUploads.forEach((item) => {
-      const key = typeKey(item.type);
+      const key = formatKey(item.originalFilename);
       counts.set(key, (counts.get(key) || 0) + 1);
     });
 
     return [...counts.entries()].map(([key, value]) => ({
-      name: TYPE_STYLES[key]?.label || key,
+      name: FORMAT_STYLES[key]?.label || key,
       value,
-      color: TYPE_STYLES[key]?.color || TYPE_STYLES.other.color,
+      color: FORMAT_STYLES[key]?.color || FORMAT_STYLES.other.color,
     }));
   }, [myUploads]);
 
-  // Uploads per week for the last few weeks
   const weekly = useMemo(() => {
     const thisWeek = startOfWeek(new Date());
 
@@ -94,35 +81,33 @@ export default function TrackPage() {
       };
     });
 
-    originals.forEach((item) => {
+    myUploads.forEach((item) => {
       const uploaded = new Date(item.uploadedAt);
-
       if (Number.isNaN(uploaded.getTime())) return;
 
       const weekStart = startOfWeek(uploaded).getTime();
       const bucket = buckets.find((entry) => entry.start.getTime() === weekStart);
-
       if (bucket) bucket.uploads += 1;
     });
 
     return buckets;
-  }, [originals]);
+  }, [myUploads]);
 
   const stats = [
     {
-      title: "My credits",
-      value: formatCredits(totalCredits),
-      subtitle: "Credits earned",
-    },
-    {
-      title: "Resources Shared",
+      title: "My Uploads",
       value: String(myUploads.length),
-      subtitle: `${originals.length} uploaded · ${myUploads.length - originals.length} duplicate`,
+      subtitle: "Resources shared by you",
     },
     {
-      title: "Subjects Covered",
-      value: String(subjectsCovered),
-      subtitle: "Across your contributions",
+      title: "Library Total",
+      value: String(resources.length),
+      subtitle: "Available across the app",
+    },
+    {
+      title: "Total Volume",
+      value: `${totalSizeMb} MB`,
+      subtitle: `${breakdown.length} file ${breakdown.length === 1 ? "format" : "formats"}`,
     },
   ];
 
@@ -131,7 +116,7 @@ export default function TrackPage() {
       <section className="learn-heading">
         <div>
           <h1>Track</h1>
-          <p>Your credits and contributions.</p>
+          <p>Your shared resources and upload activity.</p>
         </div>
       </section>
 
@@ -158,8 +143,8 @@ export default function TrackPage() {
       <section className="track-grid">
         <article className="track-panel">
           <div className="track-panel-heading">
-            <h3>Contribution Breakdown</h3>
-            <p>What you have shared, by type.</p>
+            <h3>Upload Breakdown</h3>
+            <p>Your shared files by format.</p>
           </div>
 
           {breakdown.length ? (
@@ -209,7 +194,7 @@ export default function TrackPage() {
             </div>
           ) : (
             <div className="track-empty">
-              <span>No contributions yet</span>
+              <span>No uploads yet</span>
               <p>Upload a resource and it will show up here.</p>
             </div>
           )}
@@ -221,7 +206,7 @@ export default function TrackPage() {
             <p>Files you uploaded in the last {WEEKS} weeks.</p>
           </div>
 
-          {originals.length ? (
+          {myUploads.length ? (
             <div className="track-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -231,7 +216,7 @@ export default function TrackPage() {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#e5ecea"
+                    stroke="#e5e8f4"
                   />
                   <XAxis
                     dataKey="label"
@@ -249,7 +234,7 @@ export default function TrackPage() {
                   <Bar
                     dataKey="uploads"
                     name="Uploads"
-                    fill="#478b75"
+                    fill="#9A9CEA"
                     radius={[5, 5, 0, 0]}
                   />
                 </BarChart>

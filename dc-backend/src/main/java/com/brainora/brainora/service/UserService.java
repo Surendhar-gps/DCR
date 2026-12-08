@@ -55,7 +55,6 @@ public class UserService {
         );
 
         user.setRole(Role.STUDENT);
-        user.setCreditBalance(0);
 
         return userRepository.save(user);
     }

@@ -38,8 +38,6 @@ public class StudyResource {
 
     @Column(nullable = false)
     private long fileSize;
-    @Column(name = "file_hash", length = 64, unique = true)
-    private String fileHash;
 
     @Column(nullable = false, length = 30)
     private String department;
@@ -181,12 +179,5 @@ public class StudyResource {
 
     public LocalDateTime getUploadedAt() {
         return uploadedAt;
-    }
-    public String getFileHash() {
-        return fileHash;
-    }
-
-    public void setFileHash(String fileHash) {
-        this.fileHash = fileHash;
     }
 }

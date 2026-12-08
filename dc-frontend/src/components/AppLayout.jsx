@@ -1,30 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useResources } from '../context/ResourceContext';
 import { useNotifications } from '../context/NotificationContext';
-import { formatCredits } from '../utils/credits';
+import ChatbotWidget from './ChatbotWidget';
 import {
-  DashboardIcon, UserIcon, LogoutIcon, BellIcon, ChevronDownIcon,ResourcesIcon,UploadIcon,
-  CreditsIcon, SolveIcon, TrophyIcon,
+  DashboardIcon,
+  UserIcon,
+  LogoutIcon,
+  BellIcon,
+  ChevronDownIcon,
+  ResourcesIcon,
+  UploadIcon,
+  ChatIcon,
+  SparklesIcon,
+  GroupsIcon,
+  ReminderIcon,
 } from './icons';
 import logo from '../assets/logo.png';
 import '../styles/AppLayout.css';
 import '../styles/AppCards.css';
 
-// The sidebar links. Add a new page here and it appears in the sidebar automatically.
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', Icon: DashboardIcon, end: true },
- // { to: '/dashboard', label: 'Dashboard', Icon: DashboardIcon },
   { to: '/learn', label: 'Learn', Icon: ResourcesIcon },
   { to: '/upload', label: 'Upload', Icon: UploadIcon },
-  { to: '/solve', label: 'Solve', Icon: SolveIcon },
-  { to: '/leaderboard', label: 'Leaderboard', Icon: TrophyIcon },
-    { to: '/credits', label: 'Credits', Icon: CreditsIcon },
+  { to: '/chat', label: 'Chat', Icon: ChatIcon },
+  { to: '/recile-ai', label: 'Recile AI', Icon: SparklesIcon },
+  { to: '/groups', label: 'Groups', Icon: GroupsIcon },
+  { to: '/reminders', label: 'Reminders', Icon: ReminderIcon },
   { to: '/profile', label: 'Profile', Icon: UserIcon },
 ];
 
-// Small icons for the mobile menu button and the drawer's close button.
 function MenuIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -41,19 +47,16 @@ function CloseIcon() {
   );
 }
 
-// Frame shown around every logged-in page. <Outlet /> is where the current page is drawn.
 function AppLayout() {
   const { user, logout } = useAuth();
-  const { totalCredits } = useResources();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);   // mobile sidebar drawer
-  const menuRef = useRef(null);   // points at the profile area, to detect clicks outside it
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuRef = useRef(null);
 
-  // Close the dropdown when the user clicks anywhere else on the page.
   useEffect(() => {
     function handleClickOutside(e) {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -61,15 +64,13 @@ function AppLayout() {
       }
     }
     document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);   // cleanup when the layout unmounts
+    return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  // Close the drawer whenever the page changes (a sidebar link was tapped).
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
 
-  // While the drawer is open: Escape closes it and the page behind it does not scroll.
   useEffect(() => {
     if (!drawerOpen) return undefined;
 
@@ -89,7 +90,7 @@ function AppLayout() {
 
   function handleLogout() {
     setDrawerOpen(false);
-    logout();               // removes the token and clears the user
+    logout();
     navigate('/login');
   }
 
@@ -97,13 +98,13 @@ function AppLayout() {
   const firstName = displayName.split(' ')[0];
   const initial = displayName.charAt(0).toUpperCase();
 
-  // Which sidebar item matches the current URL? Used for the label in the top bar.
-  const current = NAV_ITEMS.find((item) => (item.end ? pathname === item.to : pathname.startsWith(item.to)));
+  const current = NAV_ITEMS.find((item) =>
+    item.end ? pathname === item.to : pathname.startsWith(item.to)
+  );
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        {/* Only visible on phones and small tablets: opens the sidebar drawer */}
         <button
           className="menu-button"
           type="button"
@@ -128,17 +129,6 @@ function AppLayout() {
         )}
 
         <div className="top-spacer" />
-
-        <Link
-          className="credit-pill"
-          to="/profile"
-          title="Your total credits"
-          aria-label={`Total credits: ${formatCredits(totalCredits)}`}
-        >
-          <span aria-hidden="true">★</span>
-          <strong>{formatCredits(totalCredits)}</strong>
-          <span>credits</span>
-        </Link>
 
         <Link
           className="icon-button"
@@ -167,13 +157,11 @@ function AppLayout() {
           </button>
           <nav className={`profile-menu${menuOpen ? ' open' : ''}`} aria-label="Profile menu">
             <Link to="/profile" onClick={() => setMenuOpen(false)}>My Profile</Link>
-
             <button type="button" onClick={handleLogout}>Logout</button>
           </nav>
         </div>
       </header>
 
-      {/* Dimmed area behind the open drawer: tap it to close the menu */}
       {drawerOpen && (
         <div
           className="drawer-backdrop"
@@ -187,7 +175,6 @@ function AppLayout() {
           id="app-sidebar"
           className={`sidebar${drawerOpen ? ' open' : ''}`}
         >
-          {/* Only visible inside the mobile drawer */}
           <div className="drawer-head">
             <img className="drawer-logo" src={logo} alt="Recile" />
             <button
@@ -224,6 +211,8 @@ function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <ChatbotWidget />
     </div>
   );
 }

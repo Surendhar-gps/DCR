@@ -1,0 +1,65 @@
+package com.brainora.brainora.controller;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.brainora.brainora.service.ReminderService;
+
+@RestController
+@RequestMapping("/api/reminders")
+public class ReminderController {
+
+    public record CreateReminderRequest(
+            String title,
+            String notes,
+            LocalDateTime remindAt,
+            Integer repeatCount,
+            Integer intervalMinutes,
+            List<Long> taggedResourceIds
+    ) {
+    }
+
+    private final ReminderService reminderService;
+
+    public ReminderController(ReminderService reminderService) {
+        this.reminderService = reminderService;
+    }
+
+    @GetMapping
+    public List<ReminderService.ReminderView> list(Authentication authentication) {
+        return reminderService.list(authentication.getName());
+    }
+
+    @PostMapping
+    public ReminderService.ReminderView create(
+            @RequestBody CreateReminderRequest request,
+            Authentication authentication
+    ) {
+        return reminderService.create(
+                authentication.getName(),
+                request.title(),
+                request.notes(),
+                request.remindAt(),
+                request.repeatCount(),
+                request.intervalMinutes(),
+                request.taggedResourceIds()
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        reminderService.delete(authentication.getName(), id);
+    }
+}

@@ -1,6 +1,5 @@
 package com.brainora.brainora.dto;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class ResourceResponse {
@@ -18,12 +17,6 @@ public class ResourceResponse {
     private String uploaderName;
     private String uploaderEmail;
     private LocalDateTime uploadedAt;
-
-    // Credits the logged-in user earned for this resource (null in the "all resources" list)
-    private BigDecimal creditsEarned;
-
-    // ORIGINAL = the user uploaded it first, DUPLICATE_SOURCE = the user uploaded the same file later
-    private String contributionType;
 
     // false when the file is missing on the server ("Resource unavailable")
     private boolean available = true;
@@ -74,11 +67,7 @@ public class ResourceResponse {
     public String getUploaderName() { return uploaderName; }
     public String getUploaderEmail() { return uploaderEmail; }
     public LocalDateTime getUploadedAt() { return uploadedAt; }
-    public BigDecimal getCreditsEarned() { return creditsEarned; }
-    public String getContributionType() { return contributionType; }
     public boolean isAvailable() { return available; }
 
-    public void setCreditsEarned(BigDecimal creditsEarned) { this.creditsEarned = creditsEarned; }
-    public void setContributionType(String contributionType) { this.contributionType = contributionType; }
     public void setAvailable(boolean available) { this.available = available; }
 }

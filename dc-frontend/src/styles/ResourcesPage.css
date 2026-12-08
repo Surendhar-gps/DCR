@@ -32,17 +32,17 @@
   width: min(560px, 65%);
   min-height: 48px;
   padding: 0 18px;
-  border: 1px solid var(--border-color, #91f9f3);
+  border: 1px solid var(--border-color, #A2DCEE);
   border-radius: 999px;
   background: var(--surface, #fff);
   box-sizing: border-box;
   transition: border-color 160ms ease, box-shadow 160ms ease;
-  box-shadow: 0 8px 20px rgba(46, 92, 91, 0.16);
+  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
 }
 
 .resources-search:focus-within {
-  border-color: var(--accent-color, #478b75);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #478b75) 13%, transparent);
+  border-color: var(--accent-color, #6b6fd8);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #6b6fd8) 13%, transparent);
 }
 
 .resources-search svg,
@@ -86,7 +86,7 @@
   gap: 9px;
   min-height: 48px;
   padding: 0 17px;
-  border: 1px solid var(--border-color, #91f9f3);
+  border: 1px solid var(--border-color, #A2DCEE);
   border-radius: 999px;
   background: var(--surface, #fff);
   color: var(--text-primary, #20242b);
@@ -95,12 +95,12 @@
   font-weight: 600;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease;
-  box-shadow: 0 8px 20px rgba(46, 92, 91, 0.16);
+  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
 }
 
 .resources-filter-button:hover,
 .resources-filter-button.is-open {
-  border-color: var(--accent-color, #478b75);
+  border-color: var(--accent-color, #6b6fd8);
 }
 
 .resources-filter-button .resources-chevron {
@@ -153,11 +153,11 @@
 
 .resources-filter-option:hover,
 .resources-filter-option.selected {
-  background: var(--surface-secondary, #f2f5f3);
+  background: var(--surface-secondary, #f2f5ff);
 }
 
 .resources-filter-option.selected {
-  color: var(--accent-color, #34745e);
+  color: var(--accent-color, #5b5fc7);
   font-weight: 600;
 }
 
@@ -172,17 +172,17 @@
   flex-direction: column;
   min-height: 178px;
   padding: 20px;
-  border: 1px solid var(--border-color, #b5e2df);
+  border: 1px solid var(--border-color, #A2DCEE);
   border-radius: 16px;
   background: var(--surface, #ffffff);
   box-sizing: border-box;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-   box-shadow: 0 8px 20px rgba(46, 92, 91, 0.16);
+   box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
 }
 
 .resource-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent-color, #478b75) 40%, #e6e9ec);
+  border-color: color-mix(in srgb, var(--accent-color, #6b6fd8) 40%, #e6e9ec);
   box-shadow: 0 9px 24px rgba(25, 40, 35, 0.07);
 }
 
@@ -199,8 +199,8 @@
   height: 42px;
   place-items: center;
   border-radius: 12px;
-  background: var(--surface-secondary, #f0f4f1);
-  color: var(--accent-color, #478b75);
+  background: var(--surface-secondary, #f0f4ff);
+  color: var(--accent-color, #6b6fd8);
 }
 
 .resource-file-icon svg {
@@ -216,7 +216,7 @@
 .resource-type {
   padding: 5px 9px;
   border-radius: 999px;
-  background: var(--surface-secondary, #f0f4f1);
+  background: var(--surface-secondary, #f0f4ff);
   color: var(--text-secondary, #68736e);
   font-size: 11px;
   font-weight: 600;
@@ -335,7 +335,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #478b75;
+  background: #6b6fd8;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -409,7 +409,7 @@
   gap: 10px;
   margin: 0 0 16px;
   padding-bottom: 10px;
-  border-bottom: 2px solid var(--border-color, #b5e2df);
+  border-bottom: 2px solid var(--border-color, #A2DCEE);
   font-size: 20px;
   line-height: 1.3;
   font-weight: 700;
@@ -424,7 +424,7 @@
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--surface-secondary, #f0f4f1);
+  background: var(--surface-secondary, #f0f4ff);
   color: var(--text-secondary, #68736e);
   font-size: 12px;
   font-weight: 600;
