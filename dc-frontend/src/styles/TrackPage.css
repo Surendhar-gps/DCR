@@ -1,0 +1,183 @@
+/* Track page. The page frame (width, padding, heading) comes from
+   LearnPage.css (.learn-page / .learn-heading), so this page lines up
+   with Learn, Upload and Profile. Nothing here sets a page background. */
+
+.track-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.track-stat-card,
+.track-panel {
+  min-width: 0;
+  border: 1px solid var(--border-color, #b5e2df);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  box-shadow: 0 8px 20px rgba(46, 92, 91, 0.08);
+  box-sizing: border-box;
+}
+
+.track-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px;
+}
+
+.track-stat-label {
+  color: var(--text-secondary, #78818c);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.track-stat-value {
+  color: var(--text-primary, #20242b);
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.track-stat-sub {
+  color: var(--text-secondary, #78818c);
+  font-size: 12px;
+}
+
+.track-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.track-panel {
+  padding: 22px;
+}
+
+.track-panel-heading h3 {
+  margin: 0 0 4px;
+  color: var(--text-primary, #20242b);
+  font-size: 17px;
+}
+
+.track-panel-heading p {
+  margin: 0;
+  color: var(--text-secondary, #78818c);
+  font-size: 13px;
+}
+
+.donut-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+  min-height: 220px;
+  padding-top: 12px;
+}
+
+.donut-chart {
+  position: relative;
+  width: min(210px, 55%);
+  height: 205px;
+  flex: 0 1 210px;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.donut-center strong {
+  color: var(--text-primary, #20242b);
+  font-size: 27px;
+}
+
+.donut-center span {
+  margin-top: 3px;
+  color: var(--text-secondary, #78818c);
+  font-size: 11px;
+}
+
+.donut-legend {
+  display: grid;
+  gap: 14px;
+  min-width: 130px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.legend-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend-item span:not(.legend-dot) {
+  color: var(--text-secondary, #78818c);
+  font-size: 11px;
+}
+
+.legend-item strong {
+  color: var(--text-primary, #20242b);
+  font-size: 14px;
+}
+
+.track-chart {
+  width: 100%;
+  height: 245px;
+  margin-top: 14px;
+}
+
+.track-empty {
+  margin-top: 16px;
+  padding: 36px 16px;
+  border: 1px dashed var(--border-color, #b5e2df);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.track-empty span {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+
+.track-empty p {
+  margin: 0;
+  color: var(--text-secondary, #78818c);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .track-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .track-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .donut-layout {
+    flex-direction: column;
+  }
+
+  .track-panel {
+    padding: 16px;
+  }
+}

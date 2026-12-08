@@ -1,0 +1,10 @@
+services:
+  backend:
+    build: ./brainora-backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
+
+volumes:
+  uploads:
