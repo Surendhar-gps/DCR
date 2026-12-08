@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Paperclip } from 'lucide-react';
 import { openResourcePreview } from '../utils/openResource';
 
 export default function TaggedResourcePills({ resources = [] }) {
@@ -26,13 +27,13 @@ export default function TaggedResourcePills({ resources = [] }) {
           <button
             key={res.id}
             type="button"
-            className="tagged-pill"
+            className="resource-chip is-clickable"
             onClick={() => handleOpen(res)}
             disabled={openingId === res.id}
             title={`Open ${res.title}`}
           >
-            <span>📎</span>
-            <span>/{res.title}</span>
+            <Paperclip size={14} strokeWidth={2.1} className="resource-chip-icon" aria-hidden="true" />
+            <span className="resource-chip-label">{res.title}</span>
           </button>
         ))}
       </div>

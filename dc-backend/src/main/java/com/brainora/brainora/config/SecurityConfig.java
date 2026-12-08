@@ -1,5 +1,6 @@
 package com.brainora.brainora.config;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,8 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
+                // Allow async SSE completions and error dispatches after initial JWT auth.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 // Spring forwards failed requests to /error. Without this,
                 // every real exception is hidden behind a 401.
                 .requestMatchers("/error").permitAll()

@@ -4,6 +4,7 @@ import { askRecileAi } from '../services/api';
 import { useResources } from '../context/ResourceContext';
 import ResourceSlashInput from './ResourceSlashInput';
 import TaggedResourcePills from './TaggedResourcePills';
+import AiMarkdown from './AiMarkdown';
 import { openResourcePreview } from '../utils/openResource';
 import { BotIcon } from './icons';
 import '../styles/NewModules.css';
@@ -73,9 +74,14 @@ export default function ChatbotWidget() {
 
     try {
       setBusy(true);
+      const history = items
+        .filter((m) => m.id !== 'init' && m.text)
+        .slice(-12)
+        .map((m) => ({ role: m.role, text: m.text }));
       const res = await askRecileAi({
         prompt: question,
         resourceIds: attached.map((r) => r.id),
+        history,
       });
       setItems((prev) => [
         ...prev,
@@ -118,7 +124,11 @@ export default function ChatbotWidget() {
           <div className="chatbot-body">
             {items.map((item) => (
               <div key={item.id} className={`chatbot-msg ${item.role}`}>
-                <div>{item.text}</div>
+                {item.role === 'assistant' ? (
+                  <AiMarkdown content={item.text} />
+                ) : (
+                  <div>{item.text}</div>
+                )}
                 {item.taggedResources?.length > 0 && (
                   <TaggedResourcePills resources={item.taggedResources} />
                 )}

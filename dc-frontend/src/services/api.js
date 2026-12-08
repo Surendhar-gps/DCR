@@ -426,50 +426,121 @@ export function removeChatLock(otherUserId, pin) {
 // SPARK AI
 // ==========================================
 
-const AI_KEY_STORAGE = 'doffice_ai_api_key';
-
-export function getStoredAiApiKey() {
-  return (localStorage.getItem(AI_KEY_STORAGE) || '').trim();
-}
-
-export function setStoredAiApiKey(value) {
-  const clean = (value || '').trim();
-  if (clean) {
-    localStorage.setItem(AI_KEY_STORAGE, clean);
-  } else {
-    localStorage.removeItem(AI_KEY_STORAGE);
-  }
-}
-
-export function getConfiguredAiApiKey() {
-  return (
-    import.meta.env.VITE_GEMINI_API_KEY ||
-    import.meta.env.VITE_AI_API_KEY ||
-    getStoredAiApiKey() ||
-    ''
-  ).trim();
-}
-
-function buildAiHeaders() {
-  const apiKey = getConfiguredAiApiKey();
-  return apiKey ? { 'X-AI-API-Key': apiKey } : {};
-}
-
 export function getAiStatus() {
   return request('/api/ai/status', {
     method: 'GET',
     auth: true,
-    headers: buildAiHeaders(),
   });
 }
 
-export function askRecileAi({ prompt, resourceIds = [] }) {
+export function askRecileAi({ prompt, resourceIds = [], history = [] }) {
   return request('/api/ai/ask', {
     method: 'POST',
     auth: true,
-    headers: buildAiHeaders(),
-    body: { prompt, resourceIds },
+    body: { prompt, resourceIds, history },
   });
+}
+
+export async function streamSparkAi({
+  prompt,
+  resourceIds = [],
+  history = [],
+  signal,
+  onToken,
+  onDone,
+  onError,
+}) {
+  const token = getToken();
+  if (!token) {
+    throw new Error('Authentication token not found. Please log in again.');
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/ai/stream`, {
+      method: 'POST',
+      signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({ prompt, resourceIds, history }),
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    throw new Error('Could not reach Spark AI right now. Check your connection and try again.');
+  }
+
+  if (response.status === 401) {
+    handleUnauthorized();
+    throw httpError('Session expired. Please log in again.', 401);
+  }
+
+  if (!response.ok) {
+    const fallbackMsg =
+      response.status === 429
+        ? 'Spark AI is temporarily rate-limited. Please wait a moment and retry.'
+        : 'Spark AI is unavailable right now. Please try again.';
+    throw httpError(fallbackMsg, response.status);
+  }
+
+  if (!response.body) {
+    const fallback = await askRecileAi({ prompt, resourceIds, history });
+    if (fallback?.answer && onToken) onToken(fallback.answer);
+    if (onDone) onDone({ attachedResources: fallback?.attachedResources || [] });
+    return;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finished = false;
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const jsonText = line.slice(5).trim();
+        if (!jsonText) continue;
+
+        let evt;
+        try {
+          evt = JSON.parse(jsonText);
+        } catch {
+          continue;
+        }
+
+        if (evt.token !== undefined && onToken) {
+          onToken(evt.token);
+        }
+        if (evt.error) {
+          finished = true;
+          if (onError) onError(evt.error, Boolean(evt.retryable));
+          return;
+        }
+        if (evt.done) {
+          finished = true;
+          if (onDone) onDone(evt);
+          return;
+        }
+      }
+    }
+
+    if (!finished && onDone) {
+      onDone({ attachedResources: [] });
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    throw new Error('Connection interrupted while streaming response. Please try again.');
+  }
 }
 
 // ==========================================

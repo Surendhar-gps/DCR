@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Paperclip, X } from 'lucide-react';
 import { useResources } from '../context/ResourceContext';
 
 function findSlashMatch(text, cursorPos) {
@@ -21,6 +21,8 @@ export default function ResourceSlashInput({
   onDirectResourceEnter,
   placeholder = 'Type a message or / to list resources...',
   multiline = false,
+  autoGrow = false,
+  enterToSubmit = false,
   disabled = false,
   className = '',
   ariaLabel = 'Message input',
@@ -30,6 +32,13 @@ export default function ResourceSlashInput({
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const fieldRef = useRef(null);
+
+  useEffect(() => {
+    if (!autoGrow || !fieldRef.current) return;
+    const el = fieldRef.current;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [value, autoGrow]);
 
   const slashState = useMemo(() => findSlashMatch(value, cursorPos), [value, cursorPos]);
 
@@ -124,7 +133,7 @@ export default function ResourceSlashInput({
       }
     }
 
-    if (e.key === 'Enter' && !e.shiftKey && !multiline && onSubmit) {
+    if (e.key === 'Enter' && !e.shiftKey && (!multiline || enterToSubmit) && onSubmit) {
       e.preventDefault();
       onSubmit();
     } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && multiline && onSubmit) {
@@ -134,6 +143,13 @@ export default function ResourceSlashInput({
   }
 
   const InputTag = multiline ? 'textarea' : 'input';
+  const fieldClass = [
+    'slash-field',
+    multiline ? 'is-textarea' : '',
+    autoGrow ? 'is-autogrow' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className={`slash-input-wrap ${className}`}>
@@ -142,7 +158,7 @@ export default function ResourceSlashInput({
           <div className="slash-dropdown-head">
             <span>
               {slashState.query
-                ? `Resources matching “/${slashState.query}”`
+                ? `Resources matching "/${slashState.query}"`
                 : `All Resources (${resources.length})`}
             </span>
             <small>{suggestions.length ? 'Enter or click to select' : 'Esc to close'}</small>
@@ -160,7 +176,7 @@ export default function ResourceSlashInput({
                   applySelection(res);
                 }}
               >
-                <strong>/{res.title}</strong>
+                <strong>{res.title}</strong>
                 <small>{res.originalFilename}</small>
               </button>
             ))
@@ -177,15 +193,18 @@ export default function ResourceSlashInput({
       {taggedResources.length > 0 && (
         <div className="slash-attached-row">
           {taggedResources.map((res) => (
-            <span className="slash-attached-chip" key={res.id}>
-              <span>/{res.title}</span>
+            <span className="resource-chip" key={res.id} title={res.title}>
+              <Paperclip size={14} strokeWidth={2.1} className="resource-chip-icon" aria-hidden="true" />
+              <span className="resource-chip-label">{res.title}</span>
               {onUntagResource && (
                 <button
                   type="button"
+                  className="resource-chip-remove"
                   aria-label={`Remove ${res.title}`}
                   onClick={() => onUntagResource(res.id)}
+                  disabled={disabled}
                 >
-                  <X size={13} strokeWidth={2.5} />
+                  <X size={13} strokeWidth={2.4} />
                 </button>
               )}
             </span>
@@ -196,9 +215,9 @@ export default function ResourceSlashInput({
       <div className="slash-field-shell">
         <InputTag
           ref={fieldRef}
-          className={`slash-field${multiline ? ' is-textarea' : ''}`}
+          className={fieldClass}
           type={multiline ? undefined : 'text'}
-          rows={multiline ? 3 : undefined}
+          rows={multiline ? (autoGrow ? 1 : 3) : undefined}
           value={value}
           onChange={handleTextChange}
           onClick={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
@@ -213,8 +232,8 @@ export default function ResourceSlashInput({
           className="slash-trigger-btn"
           onClick={triggerSlashButton}
           disabled={disabled}
-          title="List resources with /"
-          aria-label="List resources with /"
+          title="Attach resource with /"
+          aria-label="Attach resource with /"
         >
           /
         </button>

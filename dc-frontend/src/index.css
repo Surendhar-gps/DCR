@@ -192,7 +192,7 @@ button:not(:disabled),
 .todo-checklist li,
 .upload-scope-option,
 .upload-drop-zone,
-.tagged-pill {
+.resource-chip.is-clickable {
   transition: var(--hover-transition);
 }
 
@@ -226,7 +226,7 @@ button:not(:disabled),
   .todo-checklist li,
   .upload-scope-option,
   .upload-drop-zone,
-  .tagged-pill
+  .resource-chip.is-clickable
 ):focus-visible {
   outline: none;
   border-color: var(--hover-border);
@@ -264,7 +264,7 @@ button:not(:disabled),
     .todo-checklist li,
     .upload-scope-option,
     .upload-drop-zone,
-    .tagged-pill
+    .resource-chip.is-clickable
   ):hover {
     border-color: var(--hover-border);
     box-shadow: var(--hover-ring);
@@ -299,7 +299,7 @@ button:not(:disabled),
     .todo-checklist li,
     .upload-scope-option,
     .upload-drop-zone,
-    .tagged-pill
+    .resource-chip.is-clickable
   ):active {
     border-color: var(--hover-border);
     box-shadow: var(--hover-ring);
