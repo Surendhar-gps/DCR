@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useResources } from '../context/ResourceContext';
 
 function findSlashMatch(text, cursorPos) {
@@ -18,7 +18,7 @@ export default function ResourceSlashInput({
   onUntagResource,
   onSubmit,
   onDirectResourceEnter,
-  placeholder = 'Type a message or / to tag a resource...',
+  placeholder = 'Type a message or / to list resources...',
   multiline = false,
   disabled = false,
   className = '',
@@ -28,6 +28,7 @@ export default function ResourceSlashInput({
   const [cursorPos, setCursorPos] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  const fieldRef = useRef(null);
 
   const slashState = useMemo(() => findSlashMatch(value, cursorPos), [value, cursorPos]);
 
@@ -37,16 +38,16 @@ export default function ResourceSlashInput({
     return resources
       .filter((r) => {
         if (!q) return true;
-        return [r.title, r.originalFilename]
+        return [r.title, r.originalFilename, r.uploaderName]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
           .includes(q);
       })
-      .slice(0, 7);
+      .slice(0, 10);
   }, [resources, slashState, dismissed]);
 
-  const isOpen = Boolean(slashState && !dismissed && suggestions.length > 0);
+  const isOpen = Boolean(slashState && !dismissed);
   const clampedIndex = Math.min(activeIndex, Math.max(suggestions.length - 1, 0));
 
   function handleTextChange(e) {
@@ -54,6 +55,22 @@ export default function ResourceSlashInput({
     setActiveIndex(0);
     setCursorPos(e.target.selectionStart ?? e.target.value.length);
     onChange(e.target.value);
+  }
+
+  function triggerSlashButton() {
+    if (disabled) return;
+    const needsSpace = value.length > 0 && !/\s$/.test(value);
+    const next = `${value}${needsSpace ? ' ' : ''}/`;
+    onChange(next);
+    setDismissed(false);
+    setActiveIndex(0);
+    setCursorPos(next.length);
+    window.setTimeout(() => {
+      if (fieldRef.current) {
+        fieldRef.current.focus();
+        fieldRef.current.setSelectionRange(next.length, next.length);
+      }
+    }, 0);
   }
 
   function applySelection(resource) {
@@ -79,22 +96,22 @@ export default function ResourceSlashInput({
 
   function handleKeyDown(e) {
     if (isOpen) {
-      if (e.key === 'ArrowDown') {
+      if (suggestions.length > 0 && e.key === 'ArrowDown') {
         e.preventDefault();
         setActiveIndex((prev) => (prev + 1) % suggestions.length);
         return;
       }
-      if (e.key === 'ArrowUp') {
+      if (suggestions.length > 0 && e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
         return;
       }
-      if (e.key === 'Tab') {
+      if (suggestions.length > 0 && e.key === 'Tab') {
         e.preventDefault();
         applySelection(suggestions[clampedIndex]);
         return;
       }
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (suggestions.length > 0 && e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         applySelection(suggestions[clampedIndex]);
         return;
@@ -120,27 +137,39 @@ export default function ResourceSlashInput({
   return (
     <div className={`slash-input-wrap ${className}`}>
       {isOpen && (
-        <div className="slash-dropdown" role="listbox" aria-label="Tag a resource">
+        <div className="slash-dropdown" role="listbox" aria-label="Resources list">
           <div className="slash-dropdown-head">
-            <span>Resources matching “/{slashState.query}”</span>
-            <small>Enter or click to select</small>
+            <span>
+              {slashState.query
+                ? `Resources matching “/${slashState.query}”`
+                : `All Resources (${resources.length})`}
+            </span>
+            <small>{suggestions.length ? 'Enter or click to select' : 'Esc to close'}</small>
           </div>
-          {suggestions.map((res, idx) => (
-            <button
-              key={res.id}
-              type="button"
-              role="option"
-              aria-selected={idx === clampedIndex}
-              className={`slash-option${idx === clampedIndex ? ' active' : ''}`}
-              onMouseDown={(ev) => {
-                ev.preventDefault();
-                applySelection(res);
-              }}
-            >
-              <strong>/{res.title}</strong>
-              <small>{res.originalFilename}</small>
-            </button>
-          ))}
+          {suggestions.length > 0 ? (
+            suggestions.map((res, idx) => (
+              <button
+                key={res.id}
+                type="button"
+                role="option"
+                aria-selected={idx === clampedIndex}
+                className={`slash-option${idx === clampedIndex ? ' active' : ''}`}
+                onMouseDown={(ev) => {
+                  ev.preventDefault();
+                  applySelection(res);
+                }}
+              >
+                <strong>/{res.title}</strong>
+                <small>{res.originalFilename}</small>
+              </button>
+            ))
+          ) : (
+            <div className="slash-empty">
+              {resources.length === 0
+                ? 'No resources uploaded yet. Upload one in the Upload tab first.'
+                : `No resources match "/${slashState.query}".`}
+            </div>
+          )}
         </div>
       )}
 
@@ -163,19 +192,32 @@ export default function ResourceSlashInput({
         </div>
       )}
 
-      <InputTag
-        className={`slash-field${multiline ? ' is-textarea' : ''}`}
-        type={multiline ? undefined : 'text'}
-        rows={multiline ? 3 : undefined}
-        value={value}
-        onChange={handleTextChange}
-        onClick={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
-        onKeyUp={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        disabled={disabled}
-        aria-label={ariaLabel}
-      />
+      <div className="slash-field-shell">
+        <InputTag
+          ref={fieldRef}
+          className={`slash-field${multiline ? ' is-textarea' : ''}`}
+          type={multiline ? undefined : 'text'}
+          rows={multiline ? 3 : undefined}
+          value={value}
+          onChange={handleTextChange}
+          onClick={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
+          onKeyUp={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          disabled={disabled}
+          aria-label={ariaLabel}
+        />
+        <button
+          type="button"
+          className="slash-trigger-btn"
+          onClick={triggerSlashButton}
+          disabled={disabled}
+          title="List resources with /"
+          aria-label="List resources with /"
+        >
+          /
+        </button>
+      </div>
     </div>
   );
 }

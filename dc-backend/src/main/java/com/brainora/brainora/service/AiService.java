@@ -94,8 +94,8 @@ public class AiService {
         }
 
         String systemInstruction = contextText.isBlank()
-                ? "You are Recile AI, a helpful academic study assistant. Answer clearly and concisely."
-                : "You are Recile AI, an academic study assistant. Use the attached study resource content below to answer the student's question accurately. If the answer is not in the resource, state that clearly.\n"
+                ? "You are Spark AI, a helpful study and office assistant for D- Office. Answer clearly and concisely."
+                : "You are Spark AI, an intelligent assistant for D- Office. Use the attached resource content below to answer the user's question accurately. If the answer is not in the resource, state that clearly.\n"
                         + contextText;
 
         String fullPrompt = systemInstruction + "\n\nStudent Question: " + cleanPrompt;
@@ -104,7 +104,7 @@ public class AiService {
             String answer = callGemini(fullPrompt);
             return new AiResponse(answer, true, attached);
         } catch (Exception ex) {
-            String fallback = "Recile AI could not reach the Gemini API (" + ex.getMessage() + ")."
+            String fallback = "Spark AI could not reach the Gemini API (" + ex.getMessage() + ")."
                     + (contextText.isBlank() ? "" : "\n\nExtracted excerpt from attached resource:\n" + previewExcerpt(contextText));
             return new AiResponse(fallback, false, attached);
         }
@@ -157,7 +157,7 @@ public class AiService {
             String contextText
     ) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Recile AI is ready, but no `AI_API_KEY` (Gemini API key) is configured on the backend yet.");
+        sb.append("Spark AI is ready, but no `AI_API_KEY` (Gemini API key) is configured on the backend yet.");
         if (!attached.isEmpty()) {
             sb.append("\n\nAttached resource(s) read successfully: ");
             sb.append(String.join(", ", attached.stream().map(AttachedResource::title).toList()));

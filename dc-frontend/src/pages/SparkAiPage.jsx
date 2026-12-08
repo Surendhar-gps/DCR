@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askRecileAi } from '../services/api';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
@@ -7,7 +7,7 @@ import '../styles/NewModules.css';
 const STARTER_PROMPTS = [
   {
     title: 'Summarize a study resource',
-    hint: 'Type / to attach any uploaded PDF, PPT, or DOC and get key takeaways.',
+    hint: 'Type / to list and attach any uploaded PDF, PPT, or DOC.',
     prompt: 'Summarize the main concepts and key points from this resource.',
   },
   {
@@ -27,13 +27,19 @@ const STARTER_PROMPTS = [
   },
 ];
 
-export default function RecileAiPage() {
+export default function SparkAiPage() {
   const [messages, setMessages] = useState([]);
   const [prompt, setPrompt] = useState('');
   const [attachedResources, setAttachedResources] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const bottomRef = useRef(null);
+  const streamRef = useRef(null);
+
+  useEffect(() => {
+    if (streamRef.current) {
+      streamRef.current.scrollTop = streamRef.current.scrollHeight;
+    }
+  }, [messages.length, loading]);
 
   async function submitPrompt(textOverride) {
     const clean = (textOverride ?? prompt).trim();
@@ -68,9 +74,8 @@ export default function RecileAiPage() {
         },
       ]);
       setAttachedResources([]);
-      window.setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     } catch (err) {
-      setError(err.message || 'Unable to query Recile AI.');
+      setError(err.message || 'Unable to query Spark AI.');
     } finally {
       setLoading(false);
     }
@@ -81,7 +86,7 @@ export default function RecileAiPage() {
       <div className="ai-topbar">
         <div className="ai-brand-pill">
           <span aria-hidden="true">✦</span>
-          <span>Recile AI</span>
+          <span>Spark AI</span>
         </div>
 
         {messages.length > 0 && (
@@ -106,12 +111,12 @@ export default function RecileAiPage() {
       )}
 
       <section className="ai-canvas">
-        <div className="ai-stream">
+        <div className="ai-stream" ref={streamRef}>
           {messages.length === 0 ? (
             <div className="ai-welcome">
-              <h1>What can I help you study?</h1>
+              <h1>What can Spark AI help you with?</h1>
               <p>
-                Type <code>/</code> in the prompt bar below to attach any uploaded resource, then ask questions about it.
+                Type <code>/</code> in the prompt bar below to list and attach any uploaded resource, then ask questions about it.
               </p>
 
               <div className="ai-starter-grid">
@@ -133,7 +138,7 @@ export default function RecileAiPage() {
               {messages.map((m) => (
                 <div key={m.id} className={`ai-row ${m.role}`}>
                   {m.role === 'assistant' && (
-                    <div className="ai-avatar" aria-hidden="true">AI</div>
+                    <div className="ai-avatar" aria-hidden="true">✦</div>
                   )}
                   <div className="ai-msg-card">
                     <div>{m.text}</div>
@@ -146,11 +151,10 @@ export default function RecileAiPage() {
 
               {loading && (
                 <div className="ai-row assistant">
-                  <div className="ai-avatar" aria-hidden="true">AI</div>
+                  <div className="ai-avatar" aria-hidden="true">✦</div>
                   <div className="ai-msg-card">Thinking...</div>
                 </div>
               )}
-              <div ref={bottomRef} />
             </div>
           )}
         </div>
@@ -166,9 +170,9 @@ export default function RecileAiPage() {
                 setAttachedResources((prev) => prev.filter((r) => r.id !== id))
               }
               onSubmit={() => submitPrompt()}
-              placeholder="Message Recile AI (type / to attach a resource)..."
+              placeholder="Message Spark AI (type / to list & attach a resource)..."
               disabled={loading}
-              ariaLabel="Ask Recile AI"
+              ariaLabel="Ask Spark AI"
             />
 
             <button
@@ -176,14 +180,14 @@ export default function RecileAiPage() {
               className="ai-send-btn"
               onClick={() => submitPrompt()}
               disabled={loading || !prompt.trim()}
-              aria-label="Send message to Recile AI"
+              aria-label="Send message to Spark AI"
               title="Send"
             >
               ↑
             </button>
           </div>
           <p className="ai-footnote">
-            Type <code>/</code> to attach a resource · Press Enter to send
+            Type <code>/</code> to list resources · Press Enter to send
           </p>
         </div>
       </section>

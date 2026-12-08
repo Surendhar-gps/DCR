@@ -1,8 +1,10 @@
 package com.brainora.brainora.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,7 +26,13 @@ public class ChatController {
     ) {
     }
 
+    public record EditMessageRequest(String content) {
+    }
+
     public record DisappearingRequest(Integer disappearAfterSeconds) {
+    }
+
+    public record PinRequest(String pin) {
     }
 
     private final ChatService chatService;
@@ -64,6 +72,23 @@ public class ChatController {
         );
     }
 
+    @PatchMapping("/chat/messages/{messageId}")
+    public ChatService.MessageView editMessage(
+            @PathVariable Long messageId,
+            @RequestBody EditMessageRequest request,
+            Authentication authentication
+    ) {
+        return chatService.editMessage(authentication.getName(), messageId, request.content());
+    }
+
+    @DeleteMapping("/chat/messages/{messageId}")
+    public void deleteMessage(
+            @PathVariable Long messageId,
+            Authentication authentication
+    ) {
+        chatService.deleteMessage(authentication.getName(), messageId);
+    }
+
     @PatchMapping("/chat/conversations/{otherUserId}/disappearing")
     public ChatService.ConversationSummary setDisappearing(
             @PathVariable Long otherUserId,
@@ -75,5 +100,32 @@ public class ChatController {
                 otherUserId,
                 request.disappearAfterSeconds()
         );
+    }
+
+    @PostMapping("/chat/conversations/{otherUserId}/lock")
+    public Map<String, Object> lockChat(
+            @PathVariable Long otherUserId,
+            @RequestBody PinRequest request,
+            Authentication authentication
+    ) {
+        return chatService.lockChat(authentication.getName(), otherUserId, request.pin());
+    }
+
+    @PostMapping("/chat/conversations/{otherUserId}/lock/verify")
+    public Map<String, Object> verifyLock(
+            @PathVariable Long otherUserId,
+            @RequestBody PinRequest request,
+            Authentication authentication
+    ) {
+        return chatService.verifyLock(authentication.getName(), otherUserId, request.pin());
+    }
+
+    @PostMapping("/chat/conversations/{otherUserId}/unlock")
+    public Map<String, Object> removeLock(
+            @PathVariable Long otherUserId,
+            @RequestBody PinRequest request,
+            Authentication authentication
+    ) {
+        return chatService.removeLock(authentication.getName(), otherUserId, request.pin());
     }
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import ChatbotWidget from './ChatbotWidget';
+import BrandMark from './BrandMark';
 import {
   DashboardIcon,
   UserIcon,
@@ -16,7 +17,6 @@ import {
   GroupsIcon,
   ReminderIcon,
 } from './icons';
-import logo from '../assets/logo.png';
 import '../styles/AppLayout.css';
 import '../styles/AppCards.css';
 
@@ -25,7 +25,7 @@ const NAV_ITEMS = [
   { to: '/learn', label: 'Learn', Icon: ResourcesIcon },
   { to: '/upload', label: 'Upload', Icon: UploadIcon },
   { to: '/chat', label: 'Chat', Icon: ChatIcon },
-  { to: '/recile-ai', label: 'Recile AI', Icon: SparklesIcon },
+  { to: '/spark-ai', label: 'Spark AI', Icon: SparklesIcon },
   { to: '/groups', label: 'Groups', Icon: GroupsIcon },
   { to: '/reminders', label: 'Reminders', Icon: ReminderIcon },
   { to: '/profile', label: 'Profile', Icon: UserIcon },
@@ -116,8 +116,8 @@ function AppLayout() {
           <MenuIcon />
         </button>
 
-        <Link className="brand" to="/" aria-label="Recile home">
-          <img className="brand-logo" src={logo} alt="Recile" />
+        <Link className="brand" to="/" aria-label="D- Office home">
+          <BrandMark />
         </Link>
         <div className="top-divider" aria-hidden="true" />
 
@@ -176,7 +176,7 @@ function AppLayout() {
           className={`sidebar${drawerOpen ? ' open' : ''}`}
         >
           <div className="drawer-head">
-            <img className="drawer-logo" src={logo} alt="Recile" />
+            <BrandMark />
             <button
               className="drawer-close"
               type="button"

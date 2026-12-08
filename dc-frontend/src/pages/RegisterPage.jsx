@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { register } from '../services/api';
 import { UserIcon, MailIcon, LockIcon, EyeIcon, EyeOffIcon, CampusIcon, ChevronDownIcon, AlertIcon } from '../components/icons';
-import logo from '../assets/logo.png';
+import BrandMark from '../components/BrandMark';
 import '../styles/auth.css';
 
 function RegisterPage() {
@@ -42,9 +42,9 @@ function RegisterPage() {
       <div className="wave bottom" aria-hidden="true" />
 
       <main className="auth-card register">
-        <img className="auth-logo" src={logo} alt="Recile" />
+        <div className="auth-brand-wrap"><BrandMark size="lg" /></div>
         <h1>Create Your Account</h1>
-        <p className="auth-subtitle">Join Recile and start your journey</p>
+        <p className="auth-subtitle">Join D- Office and get started</p>
 
         <form onSubmit={handleSubmit}>
           <label className="field">

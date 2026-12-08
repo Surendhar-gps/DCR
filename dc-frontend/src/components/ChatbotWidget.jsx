@@ -101,8 +101,8 @@ export default function ChatbotWidget() {
         <section className="chatbot-drawer" aria-label="Quick Chatbot">
           <header className="chatbot-head">
             <div>
-              <strong>Recile Chatbot</strong>
-              <small>Type /resource + Enter to open</small>
+              <strong>Spark AI Bot</strong>
+              <small>Type / to list & open resources</small>
             </div>
             <button
               type="button"
@@ -157,8 +157,8 @@ export default function ChatbotWidget() {
         type="button"
         className="chatbot-fab"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Toggle Recile Chatbot"
-        title="Quick Resource Opener & AI Chatbot"
+        aria-label="Toggle Spark AI Chatbot"
+        title="Spark AI Quick Resource Opener & Assistant"
       >
         <BotIcon />
       </button>

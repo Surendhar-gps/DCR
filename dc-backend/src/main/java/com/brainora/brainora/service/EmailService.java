@@ -38,7 +38,7 @@ public class EmailService {
                             + "This is reminder " + attempt + " of " + total + " for:\n"
                             + title + "\n"
                             + (notes != null && !notes.isBlank() ? "\nNotes: " + notes + "\n" : "")
-                            + "\n— Recile"
+                            + "\n— D- Office"
             );
             mailSender.send(message);
             return true;

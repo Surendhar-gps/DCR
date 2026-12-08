@@ -375,6 +375,21 @@ export function sendChatMessage({ recipientId, content, taggedResourceIds = [] }
   });
 }
 
+export function editChatMessage(messageId, content) {
+  return request(`/api/chat/messages/${encodeURIComponent(messageId)}`, {
+    method: 'PATCH',
+    auth: true,
+    body: { content },
+  });
+}
+
+export function deleteChatMessage(messageId) {
+  return request(`/api/chat/messages/${encodeURIComponent(messageId)}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
 export function setDisappearingTimer(otherUserId, disappearAfterSeconds) {
   return request(`/api/chat/conversations/${encodeURIComponent(otherUserId)}/disappearing`, {
     method: 'PATCH',
@@ -383,8 +398,32 @@ export function setDisappearingTimer(otherUserId, disappearAfterSeconds) {
   });
 }
 
+export function lockChat(otherUserId, pin) {
+  return request(`/api/chat/conversations/${encodeURIComponent(otherUserId)}/lock`, {
+    method: 'POST',
+    auth: true,
+    body: { pin },
+  });
+}
+
+export function verifyChatLock(otherUserId, pin) {
+  return request(`/api/chat/conversations/${encodeURIComponent(otherUserId)}/lock/verify`, {
+    method: 'POST',
+    auth: true,
+    body: { pin },
+  });
+}
+
+export function removeChatLock(otherUserId, pin) {
+  return request(`/api/chat/conversations/${encodeURIComponent(otherUserId)}/unlock`, {
+    method: 'POST',
+    auth: true,
+    body: { pin },
+  });
+}
+
 // ==========================================
-// RECILE AI
+// SPARK AI
 // ==========================================
 
 export function askRecileAi({ prompt, resourceIds = [] }) {

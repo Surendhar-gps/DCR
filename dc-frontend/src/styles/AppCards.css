@@ -7,10 +7,10 @@
    styles without !important. */
 
 .app-shell {
-  --lining: #ffffff;          /* the green border line */
-  --lining-hover: #ffffff;    /* the border while hovering a clickable card */
-  --lining-halo: 0 0 0 3px rgba(0, 0, 0, 0.07), 0 6px 16px rgba(0, 0, 0, 0.07);
-  --lining-halo-hover: 0 0 0 4px rgba(0, 0, 0, 0.14), 0 10px 24px rgba(0, 0, 0, 0.12);
+  --lining: rgba(37, 99, 235, 0.36);
+  --lining-hover: #2563eb;
+  --lining-halo: 0 0 0 1px rgba(37, 99, 235, 0.1), 0 10px 26px rgba(15, 23, 42, 0.07);
+  --lining-halo-hover: 0 0 0 2px rgba(37, 99, 235, 0.18), 0 16px 34px rgba(37, 99, 235, 0.13);
 
   --lift: -3px;               /* how far a card rises on hover */
   --lift-small: -1px;         /* how far a button rises on hover */

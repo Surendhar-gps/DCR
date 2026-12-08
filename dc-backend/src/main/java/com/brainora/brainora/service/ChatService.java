@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -52,6 +53,7 @@ public class ChatService {
             String content,
             List<TaggedResourceView> taggedResources,
             LocalDateTime createdAt,
+            LocalDateTime editedAt,
             LocalDateTime expiresAt
     ) {
     }
@@ -60,6 +62,7 @@ public class ChatService {
             Long conversationId,
             UserSummary peer,
             Integer disappearAfterSeconds,
+            boolean locked,
             String lastMessage,
             LocalDateTime lastMessageAt
     ) {
@@ -69,6 +72,7 @@ public class ChatService {
             Long conversationId,
             UserSummary peer,
             Integer disappearAfterSeconds,
+            boolean locked,
             List<MessageView> messages
     ) {
     }
@@ -77,17 +81,20 @@ public class ChatService {
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final StudyResourceRepository resourceRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public ChatService(
             UserRepository userRepository,
             ChatConversationRepository conversationRepository,
             ChatMessageRepository messageRepository,
-            StudyResourceRepository resourceRepository
+            StudyResourceRepository resourceRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.resourceRepository = resourceRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     private User findByEmail(String email) {
@@ -102,6 +109,17 @@ public class ChatService {
 
     private static UserSummary toUserSummary(User user) {
         return new UserSummary(user.getId(), user.getName(), user.getEmail(), user.getCampus());
+    }
+
+    private static boolean isLockedForUser(ChatConversation conv, Long userId) {
+        if (conv.getUserOneId().equals(userId)) {
+            return Boolean.TRUE.equals(conv.getLockedByUserOne());
+        }
+        return Boolean.TRUE.equals(conv.getLockedByUserTwo());
+    }
+
+    private static String lockPinForUser(ChatConversation conv, Long userId) {
+        return conv.getUserOneId().equals(userId) ? conv.getLockPinUserOne() : conv.getLockPinUserTwo();
     }
 
     @Transactional(readOnly = true)
@@ -150,14 +168,20 @@ public class ChatService {
             User peer = peers.get(peerId);
             if (peer == null) continue;
 
+            boolean locked = isLockedForUser(conv, me.getId());
             List<ChatMessage> active = messageRepository.findActiveMessages(conv.getId(), now);
             ChatMessage last = active.isEmpty() ? null : active.get(active.size() - 1);
+
+            String preview = locked
+                    ? "Locked chat"
+                    : (last == null ? null : last.getContent());
 
             result.add(new ConversationSummary(
                     conv.getId(),
                     toUserSummary(peer),
                     conv.getDisappearAfterSeconds(),
-                    last == null ? null : last.getContent(),
+                    locked,
+                    preview,
                     last == null ? conv.getUpdatedAt() : last.getCreatedAt()
             ));
         }
@@ -170,6 +194,7 @@ public class ChatService {
         User peer = findById(otherUserId);
         ChatConversation conv = getOrCreateConversation(me.getId(), peer.getId());
 
+        boolean locked = isLockedForUser(conv, me.getId());
         List<ChatMessage> active = messageRepository.findActiveMessages(conv.getId(), LocalDateTime.now());
         Map<Long, TaggedResourceView> resourceMap = loadTaggedResources(active);
 
@@ -181,6 +206,7 @@ public class ChatService {
                 conv.getId(),
                 toUserSummary(peer),
                 conv.getDisappearAfterSeconds(),
+                locked,
                 views
         );
     }
@@ -230,6 +256,43 @@ public class ChatService {
     }
 
     @Transactional
+    public MessageView editMessage(String email, Long messageId, String newContent) {
+        User me = findByEmail(email);
+        ChatMessage msg = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+
+        if (!msg.getSenderId().equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only edit your own messages");
+        }
+
+        String trimmed = newContent == null ? "" : newContent.trim();
+        if (trimmed.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be empty");
+        }
+
+        msg.setContent(trimmed);
+        msg.setEditedAt(LocalDateTime.now());
+        ChatMessage saved = messageRepository.save(msg);
+
+        User peer = findById(msg.getRecipientId());
+        Map<Long, TaggedResourceView> resourceMap = loadTaggedResources(List.of(saved));
+        return toMessageView(saved, me, peer, resourceMap);
+    }
+
+    @Transactional
+    public void deleteMessage(String email, Long messageId) {
+        User me = findByEmail(email);
+        ChatMessage msg = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+
+        if (!msg.getSenderId().equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only delete your own messages");
+        }
+
+        messageRepository.delete(msg);
+    }
+
+    @Transactional
     public ConversationSummary setDisappearingTimer(String email, Long otherUserId, Integer seconds) {
         User me = findByEmail(email);
         User peer = findById(otherUserId);
@@ -245,9 +308,76 @@ public class ChatService {
                 saved.getId(),
                 toUserSummary(peer),
                 saved.getDisappearAfterSeconds(),
+                isLockedForUser(saved, me.getId()),
                 null,
                 saved.getUpdatedAt()
         );
+    }
+
+    @Transactional
+    public Map<String, Object> lockChat(String email, Long otherUserId, String pin) {
+        User me = findByEmail(email);
+        User peer = findById(otherUserId);
+        String cleanPin = pin == null ? "" : pin.trim();
+        if (cleanPin.length() < 4 || cleanPin.length() > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chat lock PIN must be 4 to 12 characters");
+        }
+
+        ChatConversation conv = getOrCreateConversation(me.getId(), peer.getId());
+        String encoded = passwordEncoder.encode(cleanPin);
+
+        if (conv.getUserOneId().equals(me.getId())) {
+            conv.setLockedByUserOne(true);
+            conv.setLockPinUserOne(encoded);
+        } else {
+            conv.setLockedByUserTwo(true);
+            conv.setLockPinUserTwo(encoded);
+        }
+        conversationRepository.save(conv);
+        return Map.of("locked", true);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> verifyLock(String email, Long otherUserId, String pin) {
+        User me = findByEmail(email);
+        User peer = findById(otherUserId);
+        ChatConversation conv = getOrCreateConversation(me.getId(), peer.getId());
+
+        if (!isLockedForUser(conv, me.getId())) {
+            return Map.of("unlocked", true);
+        }
+
+        String hash = lockPinForUser(conv, me.getId());
+        String attempt = pin == null ? "" : pin.trim();
+        if (hash == null || !passwordEncoder.matches(attempt, hash)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Incorrect chat lock PIN");
+        }
+        return Map.of("unlocked", true);
+    }
+
+    @Transactional
+    public Map<String, Object> removeLock(String email, Long otherUserId, String pin) {
+        User me = findByEmail(email);
+        User peer = findById(otherUserId);
+        ChatConversation conv = getOrCreateConversation(me.getId(), peer.getId());
+
+        if (isLockedForUser(conv, me.getId())) {
+            String hash = lockPinForUser(conv, me.getId());
+            String attempt = pin == null ? "" : pin.trim();
+            if (hash == null || !passwordEncoder.matches(attempt, hash)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Incorrect chat lock PIN");
+            }
+        }
+
+        if (conv.getUserOneId().equals(me.getId())) {
+            conv.setLockedByUserOne(false);
+            conv.setLockPinUserOne(null);
+        } else {
+            conv.setLockedByUserTwo(false);
+            conv.setLockPinUserTwo(null);
+        }
+        conversationRepository.save(conv);
+        return Map.of("locked", false);
     }
 
     @Scheduled(fixedDelay = 30000)
@@ -313,6 +443,7 @@ public class ChatService {
                 m.getContent(),
                 tags,
                 m.getCreatedAt(),
+                m.getEditedAt(),
                 m.getExpiresAt()
         );
     }

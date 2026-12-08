@@ -48,16 +48,18 @@
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border: 1px solid #e5e5e5;
+  border: 1.5px solid rgba(37, 99, 235, 0.32);
   border-radius: 14px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   cursor: default;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .notifications-list li:hover {
-  border-color: #d4d4d4;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14), 0 8px 20px rgba(37, 99, 235, 0.1);
 }
 
 .notifications-list li.unread {

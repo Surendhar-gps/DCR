@@ -20,7 +20,7 @@ export default function ProfilePage() {
   const [imageError, setImageError] = useState('');
   const [search, setSearch] = useState('');
 
-  const displayName = user?.name?.trim() || 'Recile User';
+  const displayName = user?.name?.trim() || 'D- Office User';
   const instituteName =
     user?.campus ||
     user?.institute ||

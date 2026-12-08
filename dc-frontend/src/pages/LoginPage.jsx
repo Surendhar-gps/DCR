@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon, AlertIcon } from '../components/icons';
-import logo from '../assets/logo.png';
+import BrandMark from '../components/BrandMark';
 import '../styles/auth.css';
 
 function LoginPage() {
@@ -43,9 +43,9 @@ function LoginPage() {
       <div className="wave bottom" aria-hidden="true" />
 
       <main className="auth-card login">
-        <img className="auth-logo" src={logo} alt="Recile" />
+        <div className="auth-brand-wrap"><BrandMark size="lg" /></div>
         <h1>Welcome Back!</h1>
-        <p className="auth-subtitle">Login to continue your journey</p>
+        <p className="auth-subtitle">Login to D- Office to continue</p>
 
         {/* Shown after a successful registration (RegisterPage sends this flag). */}
         {location.state?.registered && (

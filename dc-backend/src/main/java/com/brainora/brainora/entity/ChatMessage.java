@@ -36,6 +36,9 @@ public class ChatMessage {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "edited_at")
+    private LocalDateTime editedAt;
+
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
@@ -58,6 +61,8 @@ public class ChatMessage {
     public String getTaggedResourceIds() { return taggedResourceIds; }
     public void setTaggedResourceIds(String taggedResourceIds) { this.taggedResourceIds = taggedResourceIds; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getEditedAt() { return editedAt; }
+    public void setEditedAt(LocalDateTime editedAt) { this.editedAt = editedAt; }
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
 }

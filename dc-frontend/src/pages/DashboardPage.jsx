@@ -6,7 +6,7 @@ function DashboardArt() {
       className="dashboard-art"
       viewBox="0 0 760 470"
       role="img"
-      aria-label="Laptop displaying Recile, books, a coffee mug and a plant"
+      aria-label="Laptop displaying D- Office, books, a coffee mug and a plant"
     >
       <defs>
         <linearGradient id="dash-screen" x1="0" y1="0" x2="1" y2="1">
@@ -63,7 +63,7 @@ function DashboardArt() {
         <path d="M30 15 Q33 0 50 0 H315 Q334 0 334 19 L315 245 H12Z" fill="url(#dash-laptop)" />
         <path d="M44 17 H319 L301 220 H27Z" fill="url(#dash-screen)" />
         <circle cx="181" cy="9" r="3" fill="#a3a3a3" />
-        <text x="173" y="132" textAnchor="middle" fontSize="43" fontWeight="800" fill="#111111" letterSpacing="-2">Recile</text>
+        <text x="173" y="132" textAnchor="middle" fontSize="36" fontWeight="800" fill="#111111" letterSpacing="-1.5">D- Office</text>
         <path d="M12 245 H315 L365 274 Q372 282 348 286 H0 Q-14 281 0 273Z" fill="#525252" />
         <path d="M128 251 H220 L235 267 H112Z" fill="#a3a3a3" />
       </g>

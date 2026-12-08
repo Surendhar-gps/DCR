@@ -25,7 +25,7 @@ import LearnPage from "./pages/LearnPage";
 import TrackPage from "./pages/TrackPage";
 import ResourcesPage from "./pages/ResourcesPage";
 import ChatPage from "./pages/ChatPage";
-import RecileAiPage from "./pages/RecileAiPage";
+import SparkAiPage from "./pages/SparkAiPage";
 import GroupsPage from "./pages/GroupsPage";
 import RemindersPage from "./pages/RemindersPage";
 
@@ -82,7 +82,8 @@ function AppRoutes() {
         <Route path="/upload" element={<UploadResourceRoute />} />
 
         <Route path="/chat" element={<ChatPage />} />
-        <Route path="/recile-ai" element={<RecileAiPage />} />
+        <Route path="/spark-ai" element={<SparkAiPage />} />
+        <Route path="/recile-ai" element={<Navigate to="/spark-ai" replace />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/groups/join/:inviteCode" element={<GroupsPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
