@@ -30,6 +30,24 @@ public class StudyGroup {
     @Column(name = "created_by_id", nullable = false)
     private Long createdById;
 
+    @Column(name = "private_group", nullable = false)
+    private boolean privateGroup = false;
+
+    @Column(name = "banner_seed", length = 64)
+    private String bannerSeed;
+
+    @Column(name = "banner_color1", length = 16)
+    private String bannerColor1;
+
+    @Column(name = "banner_color2", length = 16)
+    private String bannerColor2;
+
+    @Column(name = "banner_pattern", length = 24)
+    private String bannerPattern;
+
+    @Column(name = "custom_banner_content_type", length = 80)
+    private String customBannerContentType;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -49,5 +67,17 @@ public class StudyGroup {
     public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
     public Long getCreatedById() { return createdById; }
     public void setCreatedById(Long createdById) { this.createdById = createdById; }
+    public boolean isPrivateGroup() { return privateGroup; }
+    public void setPrivateGroup(boolean privateGroup) { this.privateGroup = privateGroup; }
+    public String getBannerSeed() { return bannerSeed; }
+    public void setBannerSeed(String bannerSeed) { this.bannerSeed = bannerSeed; }
+    public String getBannerColor1() { return bannerColor1; }
+    public void setBannerColor1(String bannerColor1) { this.bannerColor1 = bannerColor1; }
+    public String getBannerColor2() { return bannerColor2; }
+    public void setBannerColor2(String bannerColor2) { this.bannerColor2 = bannerColor2; }
+    public String getBannerPattern() { return bannerPattern; }
+    public void setBannerPattern(String bannerPattern) { this.bannerPattern = bannerPattern; }
+    public String getCustomBannerContentType() { return customBannerContentType; }
+    public void setCustomBannerContentType(String customBannerContentType) { this.customBannerContentType = customBannerContentType; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

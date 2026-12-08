@@ -18,30 +18,37 @@ import { openResourcePreview } from '../utils/openResource';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import AiMarkdown from '../components/AiMarkdown';
+import { AiActionResultCard, AiPendingActionCard } from '../components/AiActionCards';
 import '../styles/NewModules.css';
 
 const SESSION_KEY = 'doffice_spark_ai_session_v1';
 
+const QUICK_ACTION_CHIPS = [
+  { label: 'Set a reminder', prompt: 'Remind me to review notes tomorrow at 6 pm' },
+  { label: 'Create a group', prompt: 'Create a group called Project Team' },
+  { label: 'Assign a task', prompt: 'Assign Unit 3 problems to my group due Friday 5 pm' },
+];
+
 const STARTER_PROMPTS = [
   {
     title: 'Solve & translate from a PDF',
-    hint: 'Attach a resource with / and ask for Python code, step-by-step explanations, or solutions.',
+    hint: 'Attach a resource with / or paperclip and ask for Python code, explanations, or solutions.',
     prompt: 'Give me the Python code and explanation for the first question in this resource.',
   },
   {
-    title: 'Generate practice questions',
-    hint: 'Create exam-style questions and clear answers from your notes.',
-    prompt: 'Create 5 practice questions with clear answers based on these topics.',
+    title: 'Set smart reminders',
+    hint: 'Create single or repeating reminders from natural language ("tomorrow at 6 pm").',
+    prompt: 'Remind me to submit the lab record tomorrow at 6 pm',
   },
   {
-    title: 'Explain a concept simply',
-    hint: 'Break down complex algorithms, theories, or formulas step by step.',
-    prompt: 'Explain the key concepts simply with concrete examples.',
+    title: 'Create a classroom group',
+    hint: 'Create groups with unique banners and invite registered teammates.',
+    prompt: 'Create a group called Study Squad with a blue banner',
   },
   {
-    title: 'Build a structured revision sheet',
-    hint: 'Turn notes or slides into short headings, bullets, and comparison tables.',
-    prompt: 'Make a clean revision summary with headings, key points, and a quick reference table.',
+    title: 'Assign tasks with attachments',
+    hint: 'Post assignments or to-do lists in groups you own with uploaded files.',
+    prompt: 'Show my groups so I can assign a task',
   },
 ];
 
@@ -71,7 +78,6 @@ export default function SparkAiPage() {
   const [errorState, setErrorState] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
-  // User message editing state
   const [editingMsgId, setEditingMsgId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editAttached, setEditAttached] = useState([]);
@@ -171,6 +177,8 @@ export default function SparkAiPage() {
       text: '',
       attachedResources: [],
       suggestions: [],
+      pendingAction: null,
+      actionResult: null,
       streaming: true,
     };
 
@@ -209,6 +217,8 @@ export default function SparkAiPage() {
                       ? evt.attachedResources
                       : m.attachedResources,
                     suggestions: Array.isArray(evt?.suggestions) ? evt.suggestions : [],
+                    pendingAction: evt?.pendingAction || null,
+                    actionResult: evt?.actionResult || null,
                   }
                 : m
             )
@@ -318,7 +328,6 @@ export default function SparkAiPage() {
     const baseMessages = messages.slice(0, idx).filter((m) => !m.streaming);
     const currentTail = messages.slice(idx + 1).filter((m) => !m.streaming);
 
-    // Build / update branch version snapshots on this user message
     const existingVersions = Array.isArray(targetMsg.versions)
       ? [...targetMsg.versions]
       : [
@@ -457,6 +466,38 @@ export default function SparkAiPage() {
     }
   }
 
+  function handleActionConfirmed(msgId, result) {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId ? { ...m, pendingAction: null, actionResult: result } : m
+      )
+    );
+  }
+
+  function handleActionCancelled(msgId) {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              pendingAction: null,
+              text: `${m.text ? `${m.text}\n\n` : ''}_Action cancelled._`,
+            }
+          : m
+      )
+    );
+  }
+
+  function handleActionUndone(msgId) {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.actionResult
+          ? { ...m, actionResult: { ...m.actionResult, undone: true } }
+          : m
+      )
+    );
+  }
+
   function handleNewChat() {
     abortControllerRef.current?.abort();
     setMessages([]);
@@ -523,8 +564,21 @@ export default function SparkAiPage() {
             <div className="ai-welcome">
               <h1>What can Spark AI help you with?</h1>
               <p>
-                Type <code>/</code> in the prompt bar below to attach any uploaded PDF, slides, or notes, then ask for code, clear explanations, formulas, or practice quizzes.
+                Ask study questions, attach files via <code>/</code> or the paperclip button, or ask Spark AI to set reminders, create groups, and assign tasks.
               </p>
+
+              <div className="ai-quick-actions-row" aria-label="Quick actions">
+                {QUICK_ACTION_CHIPS.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    className="ai-suggestion-chip"
+                    onClick={() => setPrompt(chip.prompt)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
 
               <div className="ai-starter-grid">
                 {STARTER_PROMPTS.map((card) => (
@@ -565,6 +619,7 @@ export default function SparkAiPage() {
                           <ResourceSlashInput
                             multiline
                             autoGrow
+                            allowFileUpload
                             value={editText}
                             onChange={setEditText}
                             taggedResources={editAttached}
@@ -572,7 +627,7 @@ export default function SparkAiPage() {
                             onUntagResource={(id) =>
                               setEditAttached((prev) => prev.filter((r) => r.id !== id))
                             }
-                            placeholder="Edit your message or type / to attach a resource..."
+                            placeholder="Edit your message, type / or drop a file..."
                             disabled={streaming}
                             ariaLabel="Edit message"
                           />
@@ -615,6 +670,21 @@ export default function SparkAiPage() {
                                 sources={sources}
                                 onOpenSource={openSourcePreview}
                               />
+
+                              {m.pendingAction && (
+                                <AiPendingActionCard
+                                  pending={m.pendingAction}
+                                  onConfirmed={(res) => handleActionConfirmed(m.id, res)}
+                                  onCancelled={() => handleActionCancelled(m.id)}
+                                />
+                              )}
+
+                              {m.actionResult && (
+                                <AiActionResultCard
+                                  result={m.actionResult}
+                                  onUndone={() => handleActionUndone(m.id)}
+                                />
+                              )}
 
                               {!m.streaming && sources.length > 0 && (
                                 <div className="ai-sources-row" aria-label="Sources">
@@ -735,7 +805,7 @@ export default function SparkAiPage() {
                             )}
                           </div>
 
-                          {isLatestAssistant && !streaming && suggestions.length > 0 && (
+                          {isLatestAssistant && !streaming && suggestions.length > 0 && !m.pendingAction && (
                             <div className="ai-suggestions-row" aria-label="Suggested follow-ups">
                               {suggestions.slice(0, 3).map((chipText) => (
                                 <button
@@ -765,6 +835,7 @@ export default function SparkAiPage() {
               multiline
               autoGrow
               enterToSubmit
+              allowFileUpload
               value={prompt}
               onChange={setPrompt}
               taggedResources={attachedResources}
@@ -773,7 +844,7 @@ export default function SparkAiPage() {
                 setAttachedResources((prev) => prev.filter((r) => r.id !== id))
               }
               onSubmit={() => submitPrompt()}
-              placeholder="Ask Spark AI anything, or type / to attach a resource..."
+              placeholder="Ask Spark AI, upload a file, or request an action..."
               disabled={streaming}
               ariaLabel="Ask Spark AI"
             />
@@ -802,7 +873,7 @@ export default function SparkAiPage() {
             )}
           </div>
           <p className="ai-footnote">
-            Type <code>/</code> to attach a resource · Enter to send · Shift+Enter for new line
+            Type <code>/</code> or attach files · Enter to send · Shift+Enter for new line
           </p>
         </div>
       </section>

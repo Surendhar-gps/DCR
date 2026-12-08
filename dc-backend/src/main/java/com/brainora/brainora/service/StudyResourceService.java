@@ -38,13 +38,16 @@ import com.brainora.brainora.repository.UserRepository;
 public class StudyResourceService {
 
     private static final long MAX_DOCUMENT_SIZE =
-            25L * 1024 * 1024;
+            20L * 1024 * 1024;
 
     private static final long MAX_VIDEO_SIZE =
             25L * 1024 * 1024;
 
     private static final Set<String> DOCUMENT_EXTENSIONS =
-            Set.of("pdf", "ppt", "pptx", "doc", "docx");
+            Set.of("pdf", "ppt", "pptx", "doc", "docx", "png", "jpg", "jpeg", "webp", "zip");
+
+    private static final Set<String> BLOCKED_EXECUTABLES =
+            Set.of("exe", "bat", "cmd", "msi", "sh", "ps1", "vbs", "js", "mjs", "jar", "com", "scr", "pif", "dll", "hta", "cpl");
 
     private static final Set<String> VIDEO_EXTENSIONS =
             Set.of("mp4");
@@ -418,6 +421,20 @@ public class StudyResourceService {
         }
 
         String filename = file.getOriginalFilename();
+        if (filename != null) {
+            String lowerName = filename.toLowerCase();
+            if (lowerName.contains("..") || lowerName.contains("\0")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid filename");
+            }
+            for (String blocked : BLOCKED_EXECUTABLES) {
+                if (lowerName.endsWith("." + blocked) || lowerName.contains("." + blocked + ".")) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Executable and script files (." + blocked + ") are blocked for security."
+                    );
+                }
+            }
+        }
 
         String extension = filename == null ? "" : getExtension(filename);
 
@@ -428,7 +445,7 @@ public class StudyResourceService {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Only PDF, PPT, PPTX, DOC, DOCX and MP4 files are allowed"
+                    "Allowed file types: PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, WEBP, ZIP, and MP4"
             );
         }
 
@@ -440,7 +457,7 @@ public class StudyResourceService {
                     HttpStatus.BAD_REQUEST,
                     isVideo
                             ? "Video size must not exceed 25 MB"
-                            : "File size must not exceed 25 MB"
+                            : "File size must not exceed 20 MB"
             );
         }
     }

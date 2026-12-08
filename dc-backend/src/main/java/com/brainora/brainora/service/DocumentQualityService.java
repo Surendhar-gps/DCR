@@ -45,9 +45,13 @@ public class DocumentQualityService {
                 case "pdf" -> checkPdf(file);
                 case "doc", "docx", "ppt", "pptx" ->
                         checkOfficeDocument(file, extension);
+                case "png", "jpg", "jpeg", "webp" ->
+                        checkImage(file, extension);
+                case "zip" ->
+                        checkZip(file);
                 default -> throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
-                        "Unsupported document format."
+                        "Unsupported file format."
                 );
             }
 
@@ -148,6 +152,33 @@ public class DocumentQualityService {
                         HttpStatus.BAD_REQUEST,
                         "Unsupported document format."
                 );
+            }
+        }
+    }
+
+    private void checkImage(MultipartFile file, String extension) throws IOException {
+        byte[] header = file.getBytes();
+        if (header.length < 12) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(422), "The image file appears corrupted or empty.");
+        }
+        boolean valid = switch (extension) {
+            case "png" -> (header[0] & 0xFF) == 0x89 && header[1] == 'P' && header[2] == 'N' && header[3] == 'G';
+            case "jpg", "jpeg" -> (header[0] & 0xFF) == 0xFF && (header[1] & 0xFF) == 0xD8 && (header[2] & 0xFF) == 0xFF;
+            case "webp" -> header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
+                    && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
+            default -> false;
+        };
+        if (!valid) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(422), "Invalid image file signature.");
+        }
+    }
+
+    private void checkZip(MultipartFile file) throws IOException {
+        try (var in = file.getInputStream()) {
+            byte[] header = in.readNBytes(4);
+            boolean valid = header.length >= 2 && header[0] == 'P' && header[1] == 'K';
+            if (!valid) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(422), "Invalid ZIP archive file.");
             }
         }
     }

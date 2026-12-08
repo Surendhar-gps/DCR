@@ -179,6 +179,59 @@ export async function uploadResource(resource) {
   });
 }
 
+export function uploadResourceWithProgress({ title, file, onProgress }) {
+  return new Promise((resolve, reject) => {
+    const token = getToken();
+    if (!token) {
+      reject(new Error('Authentication token not found. Please log in again.'));
+      return;
+    }
+    if (!file) {
+      reject(new Error('Please select a file to upload.'));
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('title', title || file.name);
+    formData.append('file', file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/api/resources/upload`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = null;
+      }
+      if (xhr.status === 401) {
+        handleUnauthorized();
+        reject(httpError('Session expired. Please log in again.', 401));
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        reject(httpError(data?.message || data?.error || `Upload failed (${xhr.status}).`, xhr.status));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Network error during file upload.'));
+    };
+
+    xhr.send(formData);
+  });
+}
+
 export function getResources() {
   return request('/api/resources', {
     method: 'GET',
@@ -426,6 +479,14 @@ export function removeChatLock(otherUserId, pin) {
 // SPARK AI
 // ==========================================
 
+function browserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch {
+    return 'Asia/Kolkata';
+  }
+}
+
 export function getAiStatus() {
   return request('/api/ai/status', {
     method: 'GET',
@@ -437,7 +498,22 @@ export function askRecileAi({ prompt, resourceIds = [], history = [] }) {
   return request('/api/ai/ask', {
     method: 'POST',
     auth: true,
-    body: { prompt, resourceIds, history },
+    body: { prompt, resourceIds, history, timezone: browserTimezone() },
+  });
+}
+
+export function executeAiAction(actionId, edits = {}) {
+  return request(`/api/ai/actions/${encodeURIComponent(actionId)}/execute`, {
+    method: 'POST',
+    auth: true,
+    body: { edits },
+  });
+}
+
+export function cancelAiAction(actionId) {
+  return request(`/api/ai/actions/${encodeURIComponent(actionId)}/cancel`, {
+    method: 'POST',
+    auth: true,
   });
 }
 
@@ -465,7 +541,12 @@ export async function streamSparkAi({
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
       },
-      body: JSON.stringify({ prompt, resourceIds, history }),
+      body: JSON.stringify({
+        prompt,
+        resourceIds,
+        history,
+        timezone: browserTimezone(),
+      }),
     });
   } catch (err) {
     if (err?.name === 'AbortError') return;
@@ -554,12 +635,47 @@ export function getGroups() {
   });
 }
 
-export function createGroup({ name, description, memberIds = [] }) {
+export function createGroup({
+  name,
+  description,
+  memberIds = [],
+  privateGroup = false,
+  bannerColor = '',
+}) {
   return request('/api/groups', {
     method: 'POST',
     auth: true,
-    body: { name, description, memberIds },
+    body: { name, description, memberIds, privateGroup, bannerColor },
   });
+}
+
+export function uploadGroupBanner(groupId, file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
+    method: 'POST',
+    auth: true,
+    body: formData,
+  });
+}
+
+export function resetGroupBanner(groupId) {
+  return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+export async function fetchGroupBannerBlobUrl(groupId) {
+  const token = getToken();
+  if (!token) return null;
+  const response = await fetch(`${API_URL}/api/groups/${encodeURIComponent(groupId)}/banner`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 }
 
 export function getGroupDetail(id) {
@@ -656,6 +772,14 @@ export function getReminders() {
 export function createReminder(payload) {
   return request('/api/reminders', {
     method: 'POST',
+    auth: true,
+    body: payload,
+  });
+}
+
+export function updateReminder(id, payload) {
+  return request(`/api/reminders/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
     auth: true,
     body: payload,
   });

@@ -1,5 +1,6 @@
 package com.brainora.brainora.service;
 
+import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -16,15 +18,19 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.brainora.brainora.entity.GroupBannerData;
 import com.brainora.brainora.entity.GroupMember;
 import com.brainora.brainora.entity.GroupTask;
 import com.brainora.brainora.entity.GroupTaskSubmission;
 import com.brainora.brainora.entity.GroupTodoItem;
+import com.brainora.brainora.entity.Role;
 import com.brainora.brainora.entity.StudyGroup;
 import com.brainora.brainora.entity.StudyResource;
 import com.brainora.brainora.entity.User;
+import com.brainora.brainora.repository.GroupBannerRepository;
 import com.brainora.brainora.repository.GroupMemberRepository;
 import com.brainora.brainora.repository.GroupTaskRepository;
 import com.brainora.brainora.repository.GroupTaskSubmissionRepository;
@@ -76,6 +82,12 @@ public class GroupService {
             String inviteCode,
             String createdByName,
             boolean owner,
+            boolean privateGroup,
+            String bannerSeed,
+            String bannerColor1,
+            String bannerColor2,
+            String bannerPattern,
+            boolean hasCustomBanner,
             int memberCount,
             int taskCount,
             LocalDateTime createdAt
@@ -90,6 +102,12 @@ public class GroupService {
             Long createdById,
             String createdByName,
             boolean owner,
+            boolean privateGroup,
+            String bannerSeed,
+            String bannerColor1,
+            String bannerColor2,
+            String bannerPattern,
+            boolean hasCustomBanner,
             LocalDateTime createdAt,
             List<MemberView> members,
             List<TaskView> tasks
@@ -104,6 +122,8 @@ public class GroupService {
     private final UserRepository userRepository;
     private final StudyResourceRepository resourceRepository;
     private final NotificationService notificationService;
+    private final GroupBannerRepository bannerRepository;
+    private final GroupBannerService bannerService;
 
     public GroupService(
             StudyGroupRepository groupRepository,
@@ -113,7 +133,9 @@ public class GroupService {
             GroupTaskSubmissionRepository submissionRepository,
             UserRepository userRepository,
             StudyResourceRepository resourceRepository,
-            NotificationService notificationService
+            NotificationService notificationService,
+            GroupBannerRepository bannerRepository,
+            GroupBannerService bannerService
     ) {
         this.groupRepository = groupRepository;
         this.memberRepository = memberRepository;
@@ -123,6 +145,8 @@ public class GroupService {
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.notificationService = notificationService;
+        this.bannerRepository = bannerRepository;
+        this.bannerService = bannerService;
     }
 
     private User findUser(String email) {
@@ -170,6 +194,7 @@ public class GroupService {
         return groups.stream()
                 .sorted(Comparator.comparing(StudyGroup::getCreatedAt).reversed())
                 .map(g -> {
+                    bannerService.ensureBannerPopulated(g, null);
                     User creator = creators.get(g.getCreatedById());
                     int members = memberRepository.findByGroupId(g.getId()).size();
                     int tasks = taskRepository.findByGroupIdOrderByCreatedAtDesc(g.getId()).size();
@@ -180,6 +205,12 @@ public class GroupService {
                             g.getInviteCode(),
                             creator == null ? "User" : creator.getName(),
                             g.getCreatedById().equals(me.getId()),
+                            g.isPrivateGroup(),
+                            g.getBannerSeed(),
+                            g.getBannerColor1(),
+                            g.getBannerColor2(),
+                            g.getBannerPattern(),
+                            g.getCustomBannerContentType() != null,
                             members,
                             tasks,
                             g.getCreatedAt()
@@ -190,6 +221,18 @@ public class GroupService {
 
     @Transactional
     public GroupDetail createGroup(String email, String name, String description, List<Long> memberIds) {
+        return createGroup(email, name, description, memberIds, false, null);
+    }
+
+    @Transactional
+    public GroupDetail createGroup(
+            String email,
+            String name,
+            String description,
+            List<Long> memberIds,
+            boolean privateGroup,
+            String bannerColor
+    ) {
         User creator = findUser(email);
         String cleanName = name == null ? "" : name.trim();
         if (cleanName.isEmpty()) {
@@ -201,7 +244,11 @@ public class GroupService {
         group.setDescription(description == null || description.isBlank() ? null : description.trim());
         group.setInviteCode(generateInviteCode());
         group.setCreatedById(creator.getId());
+        group.setPrivateGroup(privateGroup);
         StudyGroup saved = groupRepository.save(group);
+
+        bannerService.ensureBannerPopulated(saved, bannerColor);
+        saved = groupRepository.save(saved);
 
         addMemberIfMissing(saved.getId(), creator.getId());
         if (memberIds != null) {
@@ -225,7 +272,9 @@ public class GroupService {
                             "Added to group: " + saved.getName(),
                             "You were added to a group",
                             "Open Groups",
-                            "/groups"
+                            "/groups",
+                            saved.getBannerColor1(),
+                            saved.getBannerColor2()
                     );
                 }
             }
@@ -276,6 +325,12 @@ public class GroupService {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the group owner or an admin can assign tasks or post assignments in this group."
+            );
+        }
 
         if (userIds != null) {
             List<Long> cleanIds = userIds.stream()
@@ -311,6 +366,12 @@ public class GroupService {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the group owner or an admin can assign tasks or post assignments in this group."
+            );
+        }
 
         if (group.getCreatedById().equals(me.getId())) {
             throw new ResponseStatusException(
@@ -351,6 +412,7 @@ public class GroupService {
         }
         taskRepository.deleteByGroupId(groupId);
         memberRepository.deleteByGroupId(groupId);
+        bannerRepository.deleteById(groupId);
         groupRepository.delete(group);
 
         for (User recipient : users.values()) {
@@ -363,7 +425,9 @@ public class GroupService {
                     "Group deleted: " + group.getName(),
                     "Group Deleted",
                     "View Groups",
-                    "/groups"
+                    "/groups",
+                    group.getBannerColor1(),
+                    group.getBannerColor2()
             );
         }
     }
@@ -373,6 +437,12 @@ public class GroupService {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the group owner or an admin can assign tasks or post assignments in this group."
+            );
+        }
 
         List<GroupMember> memberRows = memberRepository.findByGroupId(groupId);
         Map<Long, User> userMap = userRepository.findAllById(
@@ -459,6 +529,7 @@ public class GroupService {
         }).toList();
 
         User groupCreator = allCreators.get(group.getCreatedById());
+        bannerService.ensureBannerPopulated(group, null);
         return new GroupDetail(
                 group.getId(),
                 group.getName(),
@@ -467,10 +538,87 @@ public class GroupService {
                 group.getCreatedById(),
                 groupCreator == null ? "Member" : groupCreator.getName(),
                 group.getCreatedById().equals(me.getId()),
+                group.isPrivateGroup(),
+                group.getBannerSeed(),
+                group.getBannerColor1(),
+                group.getBannerColor2(),
+                group.getBannerPattern(),
+                group.getCustomBannerContentType() != null,
                 group.getCreatedAt(),
                 members,
                 taskViews
         );
+    }
+
+    @Transactional
+    public GroupDetail uploadBanner(String email, Long groupId, MultipartFile file) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can upload a custom banner.");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image file.");
+        }
+        if (file.getSize() > 2L * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Banner image must not exceed 2 MB.");
+        }
+
+        String orig = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        String ext = orig.contains(".") ? orig.substring(orig.lastIndexOf('.') + 1) : "";
+        if (!Set.of("png", "jpg", "jpeg", "webp").contains(ext)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Banner must be PNG, JPG, or WEBP.");
+        }
+
+        try {
+            byte[] bytes = file.getBytes();
+            if (!isValidImageSignature(bytes, ext)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file.");
+            }
+            String contentType = switch (ext) {
+                case "png" -> "image/png";
+                case "webp" -> "image/webp";
+                default -> "image/jpeg";
+            };
+            bannerRepository.save(new GroupBannerData(groupId, contentType, bytes));
+            group.setCustomBannerContentType(contentType);
+            groupRepository.save(group);
+            return getGroupDetail(email, groupId);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store banner image.", ex);
+        }
+    }
+
+    @Transactional
+    public GroupDetail resetBanner(String email, Long groupId) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can reset the group banner.");
+        }
+        bannerRepository.deleteById(groupId);
+        group.setCustomBannerContentType(null);
+        groupRepository.save(group);
+        return getGroupDetail(email, groupId);
+    }
+
+    @Transactional(readOnly = true)
+    public GroupBannerData getBannerData(String email, Long groupId) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(group.getId(), me.getId());
+        return bannerRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No custom banner uploaded."));
+    }
+
+    private static boolean isValidImageSignature(byte[] b, String ext) {
+        if (b == null || b.length < 12) return false;
+        return switch (ext) {
+            case "png" -> (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+            case "webp" -> b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+            default -> (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
+        };
     }
 
     @Transactional
@@ -489,6 +637,12 @@ public class GroupService {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the group owner or an admin can assign tasks or post assignments in this group."
+            );
+        }
 
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
@@ -573,7 +727,9 @@ public class GroupService {
                         subject,
                         heading,
                         "Open Group",
-                        "/groups"
+                        "/groups",
+                        group.getBannerColor1(),
+                        group.getBannerColor2()
                 );
             }
         }

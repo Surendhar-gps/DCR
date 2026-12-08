@@ -42,6 +42,21 @@ public class EmailService {
             String ctaLabel,
             String ctaPath
     ) {
+        sendHtmlEmail(toEmail, recipientName, subject, heading, bodyText, ctaLabel, ctaPath, null, null);
+    }
+
+    @Async
+    public void sendHtmlEmail(
+            String toEmail,
+            String recipientName,
+            String subject,
+            String heading,
+            String bodyText,
+            String ctaLabel,
+            String ctaPath,
+            String bannerColor1,
+            String bannerColor2
+    ) {
         if (toEmail == null || toEmail.isBlank()) {
             return;
         }
@@ -57,7 +72,7 @@ public class EmailService {
             helper.setFrom(fromAddress == null || fromAddress.isBlank() ? mailUsername : fromAddress);
             helper.setTo(toEmail);
             helper.setSubject("D-Office · " + subject);
-            helper.setText(buildHtmlTemplate(recipientName, heading, bodyText, ctaLabel, ctaPath), true);
+            helper.setText(buildHtmlTemplate(recipientName, heading, bodyText, ctaLabel, ctaPath, bannerColor1, bannerColor2), true);
             mailSender.send(mime);
         } catch (Exception ex) {
             log.warn("Failed to send email to {} ({}): {}", toEmail, subject, ex.getMessage());
@@ -84,7 +99,9 @@ public class EmailService {
             String heading,
             String bodyText,
             String ctaLabel,
-            String ctaPath
+            String ctaPath,
+            String bannerColor1,
+            String bannerColor2
     ) {
         String safeName = HtmlUtils.htmlEscape(recipientName == null || recipientName.isBlank() ? "there" : recipientName);
         String safeHeading = HtmlUtils.htmlEscape(heading == null ? "Notification" : heading);
@@ -94,13 +111,17 @@ public class EmailService {
         String path = ctaPath == null || ctaPath.isBlank() ? "/" : (ctaPath.startsWith("/") ? ctaPath : "/" + ctaPath);
         String fullUrl = HtmlUtils.htmlEscape(baseUrl + path);
 
+        String c1 = (bannerColor1 != null && bannerColor1.matches("^#[0-9a-fA-F]{6}$")) ? bannerColor1 : "#0f172a";
+        String c2 = (bannerColor2 != null && bannerColor2.matches("^#[0-9a-fA-F]{6}$")) ? bannerColor2 : c1;
+        String headerBg = c1.equals(c2) ? c1 : ("linear-gradient(135deg, " + c1 + ", " + c2 + ")");
+
         return """
                 <!doctype html>
                 <html>
                   <body style="margin:0;padding:24px;background:#f8fafc;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
                     <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
                       <tr>
-                        <td style="padding:22px 26px;background:#0f172a;color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.02em;">
+                        <td style="padding:22px 26px;background:%s;background-color:%s;color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.02em;">
                           D-Office
                         </td>
                       </tr>
@@ -120,6 +141,6 @@ public class EmailService {
                     </table>
                   </body>
                 </html>
-                """.formatted(safeHeading, safeName, safeBody, fullUrl, safeCta);
+                """.formatted(headerBg, c1, safeHeading, safeName, safeBody, fullUrl, safeCta);
     }
 }

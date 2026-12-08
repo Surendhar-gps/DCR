@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,6 +47,24 @@ public class ReminderController {
     ) {
         return reminderService.create(
                 authentication.getName(),
+                request.title(),
+                request.notes(),
+                request.remindAt(),
+                request.repeatCount(),
+                request.intervalMinutes(),
+                request.taggedResourceIds()
+        );
+    }
+
+    @PatchMapping("/{id}")
+    public ReminderService.ReminderView update(
+            @PathVariable Long id,
+            @RequestBody CreateReminderRequest request,
+            Authentication authentication
+    ) {
+        return reminderService.update(
+                authentication.getName(),
+                id,
                 request.title(),
                 request.notes(),
                 request.remindAt(),

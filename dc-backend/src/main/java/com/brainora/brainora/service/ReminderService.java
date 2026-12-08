@@ -122,6 +122,53 @@ public class ReminderService {
     }
 
     @Transactional
+    public ReminderView update(
+            String email,
+            Long id,
+            String title,
+            String notes,
+            LocalDateTime remindAt,
+            Integer repeatCount,
+            Integer intervalMinutes,
+            List<Long> taggedResourceIds
+    ) {
+        User me = findUser(email);
+        Reminder reminder = reminderRepository.findByIdAndUserId(id, me.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reminder not found"));
+
+        if (title != null && !title.isBlank()) {
+            reminder.setTitle(title.trim());
+        }
+        if (notes != null) {
+            reminder.setNotes(notes.isBlank() ? null : notes.trim());
+        }
+        if (remindAt != null) {
+            reminder.setRemindAt(remindAt);
+            reminder.setNextTriggerAt(remindAt);
+            reminder.setSentCount(0);
+            reminder.setActive(true);
+        }
+        if (repeatCount != null) {
+            reminder.setRepeatCount(Math.max(1, Math.min(repeatCount, 50)));
+            if (reminder.getSentCount() < reminder.getRepeatCount()) {
+                reminder.setActive(true);
+            }
+        }
+        if (intervalMinutes != null) {
+            reminder.setIntervalMinutes(Math.max(1, Math.min(intervalMinutes, 10080)));
+        }
+        if (taggedResourceIds != null) {
+            reminder.setTaggedResourceIds(taggedResourceIds.isEmpty()
+                    ? null
+                    : taggedResourceIds.stream().filter(Objects::nonNull).distinct()
+                            .map(String::valueOf).collect(Collectors.joining(",")));
+        }
+
+        Reminder saved = reminderRepository.save(reminder);
+        return toView(saved, loadTaggedResources(List.of(saved)));
+    }
+
+    @Transactional
     public void delete(String email, Long id) {
         User me = findUser(email);
         Reminder reminder = reminderRepository.findByIdAndUserId(id, me.getId())

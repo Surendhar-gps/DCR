@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { X } from 'lucide-react';
+import { ImagePlus, RotateCcw, X } from 'lucide-react';
 import {
   getUsers,
   getGroups,
   createGroup,
   getGroupDetail,
+  uploadGroupBanner,
+  resetGroupBanner,
   joinGroupByCode,
   addGroupMembers,
   deleteGroup,
@@ -21,6 +23,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
+import GroupBanner from '../components/GroupBanner';
 import '../styles/NewModules.css';
 
 function formatDue(value) {
@@ -53,6 +56,15 @@ export default function GroupsPage() {
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
   const [newMemberIds, setNewMemberIds] = useState([]);
+  const [newPrivateGroup, setNewPrivateGroup] = useState(false);
+  const [newBannerColor, setNewBannerColor] = useState('');
+
+  // Custom banner upload / 3:1 preview modal
+  const bannerInputRef = useRef(null);
+  const [bannerModalOpen, setBannerModalOpen] = useState(false);
+  const [bannerFile, setBannerFile] = useState(null);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState('');
+  const [bannerBusy, setBannerBusy] = useState(false);
 
   // Join by code
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -151,10 +163,14 @@ export default function GroupsPage() {
         name: newGroupName.trim(),
         description: newGroupDesc.trim(),
         memberIds: newMemberIds,
+        privateGroup: newPrivateGroup,
+        bannerColor: newBannerColor,
       });
       setNewGroupName('');
       setNewGroupDesc('');
       setNewMemberIds([]);
+      setNewPrivateGroup(false);
+      setNewBannerColor('');
       setShowCreate(false);
       setStatusMsg(`Created group "${created.name}".`);
       toast.success(`Group "${created.name}" created.`);
@@ -165,6 +181,60 @@ export default function GroupsPage() {
       const msg = err.message || 'Could not create group.';
       setError(msg);
       toast.error(msg);
+    }
+  }
+
+  function handleSelectBannerFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+      toast.error('Please select a PNG, JPG, or WEBP banner image.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Banner image must not exceed 2 MB.');
+      return;
+    }
+    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+    setBannerFile(file);
+    setBannerPreviewUrl(URL.createObjectURL(file));
+    setBannerModalOpen(true);
+    e.target.value = '';
+  }
+
+  async function handleConfirmBannerUpload() {
+    if (!detail || !bannerFile || bannerBusy) return;
+    try {
+      setBannerBusy(true);
+      const updated = await uploadGroupBanner(detail.id, bannerFile);
+      setDetail(updated);
+      await loadListAndUsers();
+      setBannerModalOpen(false);
+      if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+      setBannerPreviewUrl('');
+      setBannerFile(null);
+      toast.success('Group banner updated.');
+    } catch (err) {
+      toast.error(err?.message || 'Unable to upload banner.');
+    } finally {
+      setBannerBusy(false);
+    }
+  }
+
+  async function handleResetBanner() {
+    if (!detail || bannerBusy) return;
+    if (!window.confirm('Reset to the auto-generated banner?')) return;
+    try {
+      setBannerBusy(true);
+      const updated = await resetGroupBanner(detail.id);
+      setDetail(updated);
+      await loadListAndUsers();
+      toast.success('Group banner reset to auto-generated style.');
+    } catch (err) {
+      toast.error(err?.message || 'Unable to reset banner.');
+    } finally {
+      setBannerBusy(false);
     }
   }
 
@@ -402,6 +472,34 @@ export default function GroupsPage() {
               value={newGroupDesc}
               onChange={(e) => setNewGroupDesc(e.target.value)}
             />
+            <div className="reminder-row-2">
+              <label className="reminder-field">
+                <span>Banner Color Theme</span>
+                <select
+                  className="dc-select"
+                  value={newBannerColor}
+                  onChange={(e) => setNewBannerColor(e.target.value)}
+                >
+                  <option value="">Unique Auto-Generated</option>
+                  <option value="blue">Blue</option>
+                  <option value="indigo">Indigo</option>
+                  <option value="teal">Teal</option>
+                  <option value="emerald">Emerald</option>
+                  <option value="purple">Purple</option>
+                  <option value="rose">Rose</option>
+                  <option value="amber">Amber</option>
+                  <option value="slate">Slate</option>
+                </select>
+              </label>
+              <label className="user-picker-item" style={{ alignSelf: 'end', minHeight: 44 }}>
+                <input
+                  type="checkbox"
+                  checked={newPrivateGroup}
+                  onChange={(e) => setNewPrivateGroup(e.target.checked)}
+                />
+                <span>Private group</span>
+              </label>
+            </div>
             <div>
               <strong style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
                 Select Registered Users to Add (optional — you can also share the Join Link / QR code)
@@ -452,8 +550,14 @@ export default function GroupsPage() {
                 className={`group-list-item${selectedGroupId === g.id ? ' active' : ''}`}
                 onClick={() => setSelectedGroupId(g.id)}
               >
-                <strong>{g.name}</strong>
-                <small>{g.memberCount} members · {g.taskCount} tasks</small>
+                <GroupBanner group={g} variant="compact" />
+                <div className="group-list-item-body">
+                  <strong>{g.name}</strong>
+                  <small>
+                    {g.memberCount} members · {g.taskCount} tasks
+                    {g.privateGroup ? ' · Private' : ''}
+                  </small>
+                </div>
               </button>
             ))
           ) : (
@@ -466,7 +570,49 @@ export default function GroupsPage() {
         <section className="dc-card group-detail-card">
           {detail ? (
             <>
-              <div className="dc-page-head" style={{ marginBottom: 12 }}>
+              <GroupBanner
+                group={detail}
+                variant="header"
+                title={detail.name}
+                subtitle={detail.description || ''}
+                actions={
+                  detail.owner ? (
+                    <>
+                      <input
+                        ref={bannerInputRef}
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                        hidden
+                        onChange={handleSelectBannerFile}
+                      />
+                      <button
+                        type="button"
+                        className="group-banner-action-btn"
+                        onClick={() => bannerInputRef.current?.click()}
+                        disabled={bannerBusy}
+                        title="Upload custom 3:1 banner (max 2 MB)"
+                      >
+                        <ImagePlus size={14} />
+                        <span>Banner</span>
+                      </button>
+                      {detail.hasCustomBanner && (
+                        <button
+                          type="button"
+                          className="group-banner-action-btn"
+                          onClick={handleResetBanner}
+                          disabled={bannerBusy}
+                          title="Reset to auto-generated banner"
+                        >
+                          <RotateCcw size={14} />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </>
+                  ) : null
+                }
+              />
+
+              <div className="dc-page-head" style={{ marginBottom: 12, marginTop: 14 }}>
                 <div>
                   <h2 style={{ margin: 0 }}>{detail.name}</h2>
                   {detail.description && (
@@ -562,77 +708,79 @@ export default function GroupsPage() {
                 </form>
               )}
 
-              {/* Any member can post/assign tasks */}
-              <form
-                onSubmit={handleCreateTask}
-                style={{
-                  padding: 16,
-                  borderRadius: 14,
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface-muted)',
-                  marginBottom: 20,
-                  display: 'grid',
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                  <strong>Post / Assign Task in Group</strong>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      className={taskType === 'ASSIGNMENT' ? 'dc-btn-primary' : 'dc-btn-secondary'}
-                      onClick={() => setTaskType('ASSIGNMENT')}
-                    >
-                      Assignment
-                    </button>
-                    <button
-                      type="button"
-                      className={taskType === 'TODO_LIST' ? 'dc-btn-primary' : 'dc-btn-secondary'}
-                      onClick={() => setTaskType('TODO_LIST')}
-                    >
-                      To-Do List
-                    </button>
+              {/* Only group owner or admin can post/assign tasks */}
+              {detail.owner ? (
+                <form
+                  onSubmit={handleCreateTask}
+                  style={{
+                    padding: 16,
+                    borderRadius: 14,
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-muted)',
+                    marginBottom: 20,
+                    display: 'grid',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                    <strong>Post / Assign Task in Group</strong>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className={taskType === 'ASSIGNMENT' ? 'dc-btn-primary' : 'dc-btn-secondary'}
+                        onClick={() => setTaskType('ASSIGNMENT')}
+                      >
+                        Assignment
+                      </button>
+                      <button
+                        type="button"
+                        className={taskType === 'TODO_LIST' ? 'dc-btn-primary' : 'dc-btn-secondary'}
+                        onClick={() => setTaskType('TODO_LIST')}
+                      >
+                        To-Do List
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                <div className="group-task-form-row">
-                  <input
-                    className="dc-input"
-                    placeholder={taskType === 'ASSIGNMENT' ? 'Assignment title *' : 'To-Do list title *'}
-                    value={taskTitle}
-                    onChange={(e) => setTaskTitle(e.target.value)}
-                    required
-                  />
-                  <select
-                    className="dc-select"
-                    value={taskPriority}
-                    onChange={(e) => setTaskPriority(e.target.value)}
-                    aria-label="Priority"
-                  >
-                    <option value="LOW">Low Priority</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High Priority</option>
-                  </select>
-                  <input
-                    className="dc-input"
-                    type="datetime-local"
-                    value={taskDue}
-                    onChange={(e) => setTaskDue(e.target.value)}
-                    aria-label="Due date"
-                  />
-                </div>
+                  <div className="group-task-form-row">
+                    <input
+                      className="dc-input"
+                      placeholder={taskType === 'ASSIGNMENT' ? 'Assignment title *' : 'To-Do list title *'}
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      required
+                    />
+                    <select
+                      className="dc-select"
+                      value={taskPriority}
+                      onChange={(e) => setTaskPriority(e.target.value)}
+                      aria-label="Priority"
+                    >
+                      <option value="LOW">Low Priority</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High Priority</option>
+                    </select>
+                    <input
+                      className="dc-input"
+                      type="datetime-local"
+                      value={taskDue}
+                      onChange={(e) => setTaskDue(e.target.value)}
+                      aria-label="Due date"
+                    />
+                  </div>
 
-                <ResourceSlashInput
-                  multiline
-                  value={taskDesc}
-                  onChange={setTaskDesc}
-                  taggedResources={taskTaggedResources}
-                  onTagResource={(res) => setTaskTaggedResources((prev) => [...prev, res])}
-                  onUntagResource={(id) =>
-                    setTaskTaggedResources((prev) => prev.filter((r) => r.id !== id))
-                  }
-                  placeholder="Instructions or notes (type / to tag a resource)..."
-                />
+                  <ResourceSlashInput
+                    multiline
+                    allowFileUpload
+                    value={taskDesc}
+                    onChange={setTaskDesc}
+                    taggedResources={taskTaggedResources}
+                    onTagResource={(res) => setTaskTaggedResources((prev) => [...prev, res])}
+                    onUntagResource={(id) =>
+                      setTaskTaggedResources((prev) => prev.filter((r) => r.id !== id))
+                    }
+                    placeholder="Instructions, type / for resources, or attach files via paperclip / drag-drop..."
+                  />
 
                 {taskType === 'TODO_LIST' && (
                   <div style={{ display: 'grid', gap: 6 }}>
@@ -699,6 +847,11 @@ export default function GroupsPage() {
                   </button>
                 </div>
               </form>
+              ) : (
+                <div className="group-readonly-note">
+                  Only the group owner or an admin can assign tasks or post assignments in this group.
+                </div>
+              )}
 
               {/* Group Task Feed */}
               <h3 style={{ margin: '0 0 12px' }}>Tasks & Classwork ({detail.tasks?.length || 0})</h3>
@@ -842,6 +995,58 @@ export default function GroupsPage() {
           )}
         </section>
       </div>
+      {bannerModalOpen && (
+        <div
+          className="dc-modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !bannerBusy) {
+              setBannerModalOpen(false);
+            }
+          }}
+        >
+          <div className="dc-modal-card" style={{ maxWidth: 540 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Banner Preview (3:1 Crop)</h3>
+              <button
+                type="button"
+                className="dc-icon-close"
+                aria-label="Close banner preview"
+                onClick={() => setBannerModalOpen(false)}
+                disabled={bannerBusy}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+              Preview how your custom image fills the 3:1 group banner before saving.
+            </p>
+            <div className="group-banner-preview-box">
+              {bannerPreviewUrl && (
+                <img src={bannerPreviewUrl} alt="Group banner 3:1 preview" />
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <button
+                type="button"
+                className="dc-btn-secondary"
+                onClick={() => setBannerModalOpen(false)}
+                disabled={bannerBusy}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="dc-btn-primary"
+                onClick={handleConfirmBannerUpload}
+                disabled={bannerBusy}
+              >
+                {bannerBusy ? 'Saving...' : 'Save Banner'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

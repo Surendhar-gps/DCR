@@ -5,9 +5,16 @@ import { useResources } from '../context/ResourceContext';
 import ResourceSlashInput from './ResourceSlashInput';
 import TaggedResourcePills from './TaggedResourcePills';
 import AiMarkdown from './AiMarkdown';
+import { AiActionResultCard, AiPendingActionCard } from './AiActionCards';
 import { openResourcePreview } from '../utils/openResource';
 import { BotIcon } from './icons';
 import '../styles/NewModules.css';
+
+const QUICK_CHIPS = [
+  { label: 'Set a reminder', prompt: 'Remind me to review notes tomorrow at 6 pm' },
+  { label: 'Create a group', prompt: 'Create a group called Study Squad' },
+  { label: 'Assign a task', prompt: 'Show my groups to assign a task' },
+];
 
 export default function ChatbotWidget() {
   const { resources } = useResources();
@@ -19,7 +26,7 @@ export default function ChatbotWidget() {
     {
       id: 'init',
       role: 'assistant',
-      text: 'Type /resource-name and press Enter to open a resource right away, or ask any question.',
+      text: 'Hi! I am **Spark AI**. Ask questions, type `/resource` to open files, or request actions like reminders, groups, and assignments.',
       taggedResources: [],
     },
   ]);
@@ -31,7 +38,7 @@ export default function ChatbotWidget() {
       {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        text: `Opening "${resource.title}"...`,
+        text: `Opening **${resource.title}**...`,
         taggedResources: [resource],
       },
     ]);
@@ -45,12 +52,11 @@ export default function ChatbotWidget() {
     }
   }
 
-  async function handleSend() {
-    const trimmed = input.trim();
+  async function handleSend(textOverride = null) {
+    const trimmed = (textOverride ?? input).trim();
     if (!trimmed && tagged.length === 0) return;
 
-    // If the user typed "/resource-name" directly and pressed Enter without using autocomplete
-    if (trimmed.startsWith('/') && tagged.length === 0 && !trimmed.slice(1).includes(' ')) {
+    if (!textOverride && trimmed.startsWith('/') && tagged.length === 0 && !trimmed.slice(1).includes(' ')) {
       const q = trimmed.slice(1).trim().toLowerCase();
       const match =
         resources.find((r) => (r.title || '').toLowerCase() === q) ||
@@ -69,8 +75,10 @@ export default function ChatbotWidget() {
       ...prev,
       { id: `u-${Date.now()}`, role: 'user', text: question, taggedResources: attached },
     ]);
-    setInput('');
-    setTagged([]);
+    if (!textOverride) {
+      setInput('');
+      setTagged([]);
+    }
 
     try {
       setBusy(true);
@@ -90,6 +98,8 @@ export default function ChatbotWidget() {
           role: 'assistant',
           text: res?.answer || 'No response received.',
           taggedResources: res?.attachedResources || [],
+          pendingAction: res?.pendingAction || null,
+          actionResult: res?.actionResult || null,
         },
       ]);
     } catch (err) {
@@ -102,14 +112,36 @@ export default function ChatbotWidget() {
     }
   }
 
+  function handleActionConfirmed(msgId, result) {
+    setItems((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, pendingAction: null, actionResult: result } : m))
+    );
+  }
+
+  function handleActionCancelled(msgId) {
+    setItems((prev) =>
+      prev.map((m) =>
+        m.id === msgId ? { ...m, pendingAction: null, text: `${m.text}\n\n_Action cancelled._` } : m
+      )
+    );
+  }
+
+  function handleActionUndone(msgId) {
+    setItems((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.actionResult ? { ...m, actionResult: { ...m.actionResult, undone: true } } : m
+      )
+    );
+  }
+
   return (
     <>
       {open && (
         <section className="chatbot-drawer" aria-label="Quick Chatbot">
           <header className="chatbot-head">
             <div>
-              <strong>Spark AI Bot</strong>
-              <small>Type / to list & open resources</small>
+              <strong>Spark AI Assistant</strong>
+              <small>Ask questions, attach files, or run actions</small>
             </div>
             <button
               type="button"
@@ -125,7 +157,26 @@ export default function ChatbotWidget() {
             {items.map((item) => (
               <div key={item.id} className={`chatbot-msg ${item.role}`}>
                 {item.role === 'assistant' ? (
-                  <AiMarkdown content={item.text} />
+                  <>
+                    <AiMarkdown
+                      content={item.text}
+                      sources={item.taggedResources || []}
+                      onOpenSource={(src) => openResourcePreview(src.id, src.page)}
+                    />
+                    {item.pendingAction && (
+                      <AiPendingActionCard
+                        pending={item.pendingAction}
+                        onConfirmed={(res) => handleActionConfirmed(item.id, res)}
+                        onCancelled={() => handleActionCancelled(item.id)}
+                      />
+                    )}
+                    {item.actionResult && (
+                      <AiActionResultCard
+                        result={item.actionResult}
+                        onUndone={() => handleActionUndone(item.id)}
+                      />
+                    )}
+                  </>
                 ) : (
                   <div>{item.text}</div>
                 )}
@@ -134,19 +185,36 @@ export default function ChatbotWidget() {
                 )}
               </div>
             ))}
+
+            {items.length === 1 && !busy && (
+              <div className="ai-quick-actions-row">
+                {QUICK_CHIPS.map((c) => (
+                  <button
+                    key={c.label}
+                    type="button"
+                    className="ai-suggestion-chip"
+                    onClick={() => handleSend(c.prompt)}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {busy && <div className="chatbot-msg assistant">Thinking...</div>}
           </div>
 
           <div className="chatbot-foot">
             <ResourceSlashInput
+              allowFileUpload
               value={input}
               onChange={setInput}
               taggedResources={tagged}
               onTagResource={(res) => setTagged((prev) => [...prev, res])}
               onUntagResource={(id) => setTagged((prev) => prev.filter((r) => r.id !== id))}
               onDirectResourceEnter={openDirectResource}
-              onSubmit={handleSend}
-              placeholder="/resource to open, or ask..."
+              onSubmit={() => handleSend()}
+              placeholder="/resource, attach file, or action..."
               disabled={busy}
               ariaLabel="Chatbot input"
             />
@@ -154,7 +222,7 @@ export default function ChatbotWidget() {
               type="button"
               className="dc-btn-primary"
               style={{ padding: '10px 12px', minHeight: 42 }}
-              onClick={handleSend}
+              onClick={() => handleSend()}
               disabled={busy || (!input.trim() && tagged.length === 0)}
               aria-label="Send"
             >

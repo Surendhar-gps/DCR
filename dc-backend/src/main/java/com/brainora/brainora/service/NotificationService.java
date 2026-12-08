@@ -91,6 +91,22 @@ public class NotificationService {
             String ctaLabel,
             String ctaPath
     ) {
+        notifyUserWithEmail(user, type, message, resourceId, emailSubject, emailHeading, ctaLabel, ctaPath, null, null);
+    }
+
+    @Transactional
+    public void notifyUserWithEmail(
+            User user,
+            String type,
+            String message,
+            Long resourceId,
+            String emailSubject,
+            String emailHeading,
+            String ctaLabel,
+            String ctaPath,
+            String bannerColor1,
+            String bannerColor2
+    ) {
         if (user == null || user.getId() == null) return;
         notificationRepository.save(build(user.getId(), type, message, resourceId));
         emailService.sendHtmlEmail(
@@ -100,7 +116,9 @@ public class NotificationService {
                 emailHeading,
                 message,
                 ctaLabel,
-                ctaPath
+                ctaPath,
+                bannerColor1,
+                bannerColor2
         );
     }
 

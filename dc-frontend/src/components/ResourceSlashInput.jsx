@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Paperclip, X } from 'lucide-react';
 import { useResources } from '../context/ResourceContext';
+import { uploadResourceWithProgress } from '../services/api';
+import { useToast } from '../context/ToastContext';
+
+const ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg', 'webp', 'zip'];
+const BLOCKED_EXECUTABLES = ['exe', 'bat', 'cmd', 'msi', 'sh', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'com', 'scr', 'pif', 'dll', 'hta', 'cpl'];
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 function findSlashMatch(text, cursorPos) {
   const before = (text || '').slice(0, cursorPos ?? (text || '').length);
@@ -9,6 +15,23 @@ function findSlashMatch(text, cursorPos) {
   const query = match[1] || '';
   const slashIndex = before.lastIndexOf('/');
   return { query, slashIndex, endIndex: cursorPos ?? before.length };
+}
+
+function validateAttachment(file) {
+  const name = (file?.name || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+  for (const bad of BLOCKED_EXECUTABLES) {
+    if (ext === bad || name.includes(`.${bad}.`)) {
+      return `Blocked security risk: "${file.name}" looks like an executable file.`;
+    }
+  }
+  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+    return `"${file.name}" is not supported. Allowed: PDF, DOC/DOCX, PPT/PPTX, PNG, JPG, WEBP, ZIP.`;
+  }
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    return `"${file.name}" exceeds the 20 MB attachment limit.`;
+  }
+  return null;
 }
 
 export default function ResourceSlashInput({
@@ -23,15 +46,20 @@ export default function ResourceSlashInput({
   multiline = false,
   autoGrow = false,
   enterToSubmit = false,
+  allowFileUpload = false,
   disabled = false,
   className = '',
   ariaLabel = 'Message input',
 }) {
-  const { resources } = useResources();
+  const { resources, refreshResources } = useResources();
+  const toast = useToast();
   const [cursorPos, setCursorPos] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null); // { name, percent }
   const fieldRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!autoGrow || !fieldRef.current) return;
@@ -59,6 +87,40 @@ export default function ResourceSlashInput({
 
   const isOpen = Boolean(slashState && !dismissed);
   const clampedIndex = Math.min(activeIndex, Math.max(suggestions.length - 1, 0));
+
+  async function processDeviceFiles(fileList) {
+    if (!allowFileUpload || disabled || !fileList?.length) return;
+    const files = Array.from(fileList);
+    for (const file of files) {
+      const validationErr = validateAttachment(file);
+      if (validationErr) {
+        toast.error(validationErr);
+        continue;
+      }
+      const cleanTitle = file.name.replace(/\.[^.]+$/, '') || file.name;
+      try {
+        setUploadProgress({ name: file.name, percent: 5 });
+        const result = await uploadResourceWithProgress({
+          title: cleanTitle,
+          file,
+          onProgress: (percent) => setUploadProgress({ name: file.name, percent }),
+        });
+        const saved = result?.resource;
+        if (saved && onTagResource && !taggedResources.some((r) => r.id === saved.id)) {
+          onTagResource(saved);
+        }
+        await refreshResources();
+        toast.success(`Attached "${file.name}"`);
+      } catch (err) {
+        toast.error(err?.message || `Failed to upload ${file.name}`);
+      } finally {
+        setUploadProgress(null);
+      }
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }
 
   function handleTextChange(e) {
     setDismissed(false);
@@ -147,12 +209,27 @@ export default function ResourceSlashInput({
     'slash-field',
     multiline ? 'is-textarea' : '',
     autoGrow ? 'is-autogrow' : '',
+    allowFileUpload ? 'has-attach-btn' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div className={`slash-input-wrap ${className}`}>
+    <div
+      className={`slash-input-wrap${dragOver ? ' is-drag-over' : ''} ${className}`}
+      onDragOver={(e) => {
+        if (!allowFileUpload || disabled) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        if (!allowFileUpload || disabled) return;
+        e.preventDefault();
+        setDragOver(false);
+        processDeviceFiles(e.dataTransfer?.files);
+      }}
+    >
       {isOpen && (
         <div className="slash-dropdown" role="listbox" aria-label="Resources list">
           <div className="slash-dropdown-head">
@@ -183,7 +260,7 @@ export default function ResourceSlashInput({
           ) : (
             <div className="slash-empty">
               {resources.length === 0
-                ? 'No resources uploaded yet. Upload one in the Upload tab first.'
+                ? 'No resources uploaded yet. Attach a file or upload one first.'
                 : `No resources match "/${slashState.query}".`}
             </div>
           )}
@@ -212,6 +289,15 @@ export default function ResourceSlashInput({
         </div>
       )}
 
+      {uploadProgress && (
+        <div className="slash-upload-progress" role="status">
+          <span>Uploading {uploadProgress.name} ({uploadProgress.percent}%)</span>
+          <div className="slash-progress-track">
+            <div className="slash-progress-bar" style={{ width: `${uploadProgress.percent}%` }} />
+          </div>
+        </div>
+      )}
+
       <div className="slash-field-shell">
         <InputTag
           ref={fieldRef}
@@ -224,19 +310,43 @@ export default function ResourceSlashInput({
           onKeyUp={(e) => setCursorPos(e.target.selectionStart ?? value.length)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          disabled={disabled}
+          disabled={disabled || Boolean(uploadProgress)}
           aria-label={ariaLabel}
         />
-        <button
-          type="button"
-          className="slash-trigger-btn"
-          onClick={triggerSlashButton}
-          disabled={disabled}
-          title="Attach resource with /"
-          aria-label="Attach resource with /"
-        >
-          /
-        </button>
+        <div className="slash-field-actions">
+          {allowFileUpload && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.zip,image/*"
+                hidden
+                onChange={(e) => processDeviceFiles(e.target.files)}
+              />
+              <button
+                type="button"
+                className="slash-trigger-btn"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || Boolean(uploadProgress)}
+                title="Attach file from device"
+                aria-label="Attach file from device"
+              >
+                <Paperclip size={15} strokeWidth={2.2} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="slash-trigger-btn"
+            onClick={triggerSlashButton}
+            disabled={disabled || Boolean(uploadProgress)}
+            title="Attach existing resource with /"
+            aria-label="Attach existing resource with /"
+          >
+            /
+          </button>
+        </div>
       </div>
     </div>
   );
