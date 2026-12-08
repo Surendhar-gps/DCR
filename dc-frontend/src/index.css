@@ -1,21 +1,38 @@
 :root {
-  --palette-primary: #9A9CEA;
-  --palette-secondary: #A2B9EE;
-  --palette-sky: #A2DCEE;
-  --palette-mint: #ADEEE2;
+  --palette-primary: #111111;
+  --palette-secondary: #262626;
+  --palette-sky: #f4f4f5;
+  --palette-mint: #fafafa;
 
-  --accent-color: #6b6fd8;
-  --accent-solid: #9A9CEA;
-  --border-color: #dce2f5;
+  --accent-color: #111111;
+  --accent-solid: #111111;
+  --border-color: #e5e5e5;
   --surface: #ffffff;
-  --surface-secondary: #f2f5ff;
-  --text-primary: #14252c;
-  --text-secondary: #536675;
+  --surface-secondary: #f5f5f5;
+  --text-primary: #111111;
+  --text-secondary: #525252;
+  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --card-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
-  color: var(--text-primary);
-  background: linear-gradient(125deg, #f6f7ff 0%, #ffffff 52%, #f1fcf9 100%);
+  padding: 0;
+  color: #111111;
+  background: #fafafa;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }

@@ -12,10 +12,10 @@
 .track-stat-card,
 .track-panel {
   min-width: 0;
-  border: 1px solid var(--border-color, #A2DCEE);
+  border: 1px solid var(--border-color, #e5e5e5);
   border-radius: 16px;
   background: var(--surface, #fff);
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
 }
 
@@ -27,19 +27,19 @@
 }
 
 .track-stat-label {
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 13px;
   font-weight: 600;
 }
 
 .track-stat-value {
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font-size: 30px;
   line-height: 1.2;
 }
 
 .track-stat-sub {
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 12px;
 }
 
@@ -55,13 +55,13 @@
 
 .track-panel-heading h3 {
   margin: 0 0 4px;
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font-size: 17px;
 }
 
 .track-panel-heading p {
   margin: 0;
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 13px;
 }
 
@@ -92,13 +92,13 @@
 }
 
 .donut-center strong {
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font-size: 27px;
 }
 
 .donut-center span {
   margin-top: 3px;
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 11px;
 }
 
@@ -127,12 +127,12 @@
 }
 
 .legend-item span:not(.legend-dot) {
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 11px;
 }
 
 .legend-item strong {
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font-size: 14px;
 }
 
@@ -145,7 +145,7 @@
 .track-empty {
   margin-top: 16px;
   padding: 36px 16px;
-  border: 1px dashed var(--border-color, #A2DCEE);
+  border: 1px dashed var(--border-color, #e5e5e5);
   border-radius: 14px;
   text-align: center;
 }
@@ -158,7 +158,7 @@
 
 .track-empty p {
   margin: 0;
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 13px;
 }
 

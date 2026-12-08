@@ -14,13 +14,13 @@
 
 .rr-primary {
   border: 0;
-  background: linear-gradient(135deg, #9A9CEA, #6b6fd8);
+  background: linear-gradient(135deg, #111111, #111111);
   color: #ffffff;
-  box-shadow: 0 8px 18px rgba(154, 156, 234, 0.25);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
 }
 
 .rr-primary:hover:not(:disabled) {
-  box-shadow: 0 10px 22px rgba(154, 156, 234, 0.34);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.34);
 }
 
 .rr-primary:disabled {
@@ -29,13 +29,13 @@
 }
 
 .rr-secondary {
-  border: 1px solid #cdeeea;
+  border: 1px solid #e5e5e5;
   background: #ffffff;
-  color: #26384a;
+  color: #111111;
 }
 
 .rr-secondary:hover {
-  border-color: #9A9CEA;
+  border-color: #111111;
 }
 
 /* ---------- no results block ---------- */
@@ -45,7 +45,7 @@
   justify-items: center;
   gap: 8px;
   padding: 34px 22px;
-  border: 1.5px dashed #8fd8d0;
+  border: 1.5px dashed #d4d4d4;
   border-radius: 20px;
   background: #ffffff;
   text-align: center;
@@ -57,8 +57,8 @@
   width: 54px;
   height: 54px;
   border-radius: 18px;
-  background: #eef0fd;
-  color: #6b6fd8;
+  background: #f3f3f3;
+  color: #111111;
 }
 
 .no-results-icon svg {
@@ -67,7 +67,7 @@
 }
 
 .no-results strong {
-  color: #14252c;
+  color: #111111;
   font-size: 17px;
   overflow-wrap: anywhere;
 }
@@ -75,7 +75,7 @@
 .no-results p {
   max-width: 420px;
   margin: 0 0 8px;
-  color: #536675;
+  color: #525252;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -101,11 +101,11 @@
   max-height: calc(100vh - 40px);
   overflow-y: auto;
   padding: 30px 30px 24px;
-  border: 1px solid #8fd8d0;
+  border: 1px solid #d4d4d4;
   border-radius: 24px;
   background: #ffffff;
-  box-shadow: 0 0 0 4px rgba(154, 156, 234, 0.1), 0 24px 60px rgba(20, 37, 44, 0.28);
-  color: #14252c;
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.1), 0 24px 60px rgba(20, 37, 44, 0.28);
+  color: #111111;
   animation: rr-pop 180ms ease-out;
 }
 
@@ -125,13 +125,13 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #536675;
+  color: #525252;
   cursor: pointer;
 }
 
 .rr-close:hover {
-  background: #eef0fd;
-  color: #6b6fd8;
+  background: #f3f3f3;
+  color: #111111;
 }
 
 .rr-close svg {
@@ -140,7 +140,7 @@
 }
 
 .rr-eyebrow {
-  color: #6b6fd8;
+  color: #111111;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -154,7 +154,7 @@
 
 .rr-lead {
   margin: 0 0 14px;
-  color: #536675;
+  color: #525252;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -164,8 +164,8 @@
   margin: 0 0 12px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: #eef0fd;
-  color: #6b6fd8;
+  background: #f3f3f3;
+  color: #111111;
   font-size: 13px;
   font-weight: 700;
 }
@@ -177,13 +177,13 @@
 }
 
 .rr-field span {
-  color: #26384a;
+  color: #111111;
   font-size: 13px;
   font-weight: 700;
 }
 
 .rr-field em {
-  color: #7a8a94;
+  color: #6b6b6b;
   font-style: normal;
   font-weight: 500;
 }
@@ -193,10 +193,10 @@
   box-sizing: border-box;
   width: 100%;
   padding: 12px 16px;
-  border: 1px solid #c8d2f4;
+  border: 1px solid #d4d4d4;
   border-radius: 12px;
   background: #ffffff;
-  color: #14252c;
+  color: #111111;
   font: inherit;
   font-size: 15px;
   outline: none;
@@ -210,13 +210,13 @@
 
 .rr-field input:focus,
 .rr-field textarea:focus {
-  border-color: #9A9CEA;
-  box-shadow: 0 0 0 4px rgba(154, 156, 234, 0.16);
+  border-color: #111111;
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.16);
 }
 
 .rr-error {
   margin: 0 0 12px;
-  color: #b3342f;
+  color: #111111;
   font-size: 14px;
   font-weight: 600;
 }
@@ -230,7 +230,7 @@
 
 .rr-note {
   margin: 14px 0 0;
-  color: #7a8a94;
+  color: #6b6b6b;
   font-size: 12.5px;
   text-align: center;
 }
@@ -246,7 +246,7 @@
 .rr-done p {
   max-width: 340px;
   margin: 0 0 14px;
-  color: #536675;
+  color: #525252;
   font-size: 15px;
   line-height: 1.5;
 }
@@ -257,9 +257,9 @@
   width: 62px;
   height: 62px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #9A9CEA, #6b6fd8);
+  background: linear-gradient(135deg, #111111, #111111);
   color: #ffffff;
-  box-shadow: 0 10px 24px rgba(154, 156, 234, 0.3);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
 }
 
 .rr-done-icon svg {

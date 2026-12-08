@@ -9,8 +9,8 @@
 .app-shell {
   --lining: #ffffff;          /* the green border line */
   --lining-hover: #ffffff;    /* the border while hovering a clickable card */
-  --lining-halo: 0 0 0 3px rgba(154, 156, 234, 0.07), 0 6px 16px rgba(154, 156, 234, 0.07);
-  --lining-halo-hover: 0 0 0 4px rgba(154, 156, 234, 0.14), 0 10px 24px rgba(154, 156, 234, 0.12);
+  --lining-halo: 0 0 0 3px rgba(0, 0, 0, 0.07), 0 6px 16px rgba(0, 0, 0, 0.07);
+  --lining-halo-hover: 0 0 0 4px rgba(0, 0, 0, 0.14), 0 10px 24px rgba(0, 0, 0, 0.12);
 
   --lift: -3px;               /* how far a card rises on hover */
   --lift-small: -1px;         /* how far a button rises on hover */
@@ -126,30 +126,30 @@
 ):hover:not(:disabled):not(.danger):not(.resource-delete-button) {
   transform: translateY(var(--lift-small));
   border-color: var(--lining-hover);
-  box-shadow: 0 4px 10px rgba(154, 156, 234, 0.1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 }
 
 /* ---------- Credits: the Balance card keeps its soft mint fill ---------- */
 .app-shell .credits-stat.is-primary {
   border-color: var(--lining-hover);
-  background: #eef0fd;
+  background: #f3f3f3;
 }
 
 /* ---------- small things that match the same green ---------- */
 .app-shell .home-notes li.unread,
 .app-shell .notifications-list li.unread {
-  background: #f4f7ff;
-  box-shadow: inset 3px 0 0 #9A9CEA;
+  background: #f7f7f7;
+  box-shadow: inset 3px 0 0 #111111;
 }
 
 .app-shell .leaderboard-list li.me {
-  background: #eef0fd;
+  background: #f3f3f3;
   box-shadow: inset 3px 0 0 #f4f6f6;
 }
 
 .app-shell .solve-form input[type="text"],
 .app-shell .solve-form textarea {
-  border-color: #c8d2f4;
+  border-color: #d4d4d4;
 }
 
 /* a soft teal ring (instead of the browser's black one) on keyboard focus */
@@ -157,7 +157,7 @@
 .app-shell .quick-card:focus-visible,
 .app-shell .learn-subject-card:focus-visible,
 .app-shell .beyond-card:focus-visible {
-  outline: 2px solid rgba(154, 156, 234, 0.7);
+  outline: 2px solid rgba(0, 0, 0, 0.7);
   outline-offset: 2px;
 }
 

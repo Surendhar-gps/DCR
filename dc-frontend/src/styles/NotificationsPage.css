@@ -18,10 +18,10 @@
 .notifications-refresh {
   height: 42px;
   padding: 0 20px;
-  border: 1px solid #dce2f5;
+  border: 1px solid #e5e5e5;
   border-radius: 12px;
   background: #ffffff;
-  color: #6b6fd8;
+  color: #111111;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -30,7 +30,7 @@
 
 .notifications-markall:hover,
 .notifications-refresh:hover {
-  border-color: #9A9CEA;
+  border-color: #111111;
 }
 
 /* ---------- the list: every notification is its own card with a gap ---------- */
@@ -48,7 +48,7 @@
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border: 1px solid #dce2f5;
+  border: 1px solid #e5e5e5;
   border-radius: 14px;
   background: #ffffff;
   cursor: default;
@@ -56,12 +56,12 @@
 }
 
 .notifications-list li:hover {
-  border-color: #b9e3de;
-  box-shadow: 0 6px 16px rgba(154, 156, 234, 0.08);
+  border-color: #d4d4d4;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
 }
 
 .notifications-list li.unread {
-  background: #f4f7ff;
+  background: #f7f7f7;
   cursor: pointer;
 }
 
@@ -74,7 +74,7 @@
 }
 
 .notifications-list li.unread .notifications-dot {
-  background: #e5484d;
+  background: #111111;
 }
 
 .notifications-text {
@@ -86,14 +86,14 @@
 
 .notifications-text p {
   margin: 0;
-  color: #14252c;
+  color: #111111;
   font-size: 15px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .notifications-text small {
-  color: #7a8a94;
+  color: #6b6b6b;
   font-size: 12.5px;
 }
 
@@ -101,10 +101,10 @@
 .notifications-action {
   flex: none;
   padding: 9px 18px;
-  border: 1px solid #b9e3de;
+  border: 1px solid #d4d4d4;
   border-radius: 999px;
   background: #ffffff;
-  color: #6b6fd8;
+  color: #111111;
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -112,8 +112,8 @@
 }
 
 .notifications-action:hover {
-  border-color: #9A9CEA;
-  background: #eef0fd;
+  border-color: #111111;
+  background: #f3f3f3;
 }
 
 @media (max-width: 560px) {

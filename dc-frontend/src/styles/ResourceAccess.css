@@ -5,17 +5,17 @@
   margin: 10px 0 0;
   font-size: 12.5px;
   font-weight: 700;
-  color: #6b6fd8;
+  color: #111111;
 }
 
 .learn-resource-access.paid {
-  color: #9a6a00;
+  color: #111111;
 }
 
 .learn-resource-credit-link {
   display: inline-block;
   margin-top: 6px;
-  color: #6b6fd8;
+  color: #111111;
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -30,19 +30,19 @@
   gap: 8px;
   margin-top: 12px;
   padding: 14px 16px;
-  border: 1px solid #f1d9b5;
+  border: 1px solid #d4d4d4;
   border-radius: 14px;
-  background: #fff8ec;
+  background: #f5f5f5;
 }
 
 .resource-unavailable strong {
-  color: #8a5a00;
+  color: #111111;
   font-size: 14px;
 }
 
 .resource-unavailable p {
   margin: 0;
-  color: #6b5a3c;
+  color: #404040;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -53,7 +53,7 @@
   padding: 0 16px;
   border: 0;
   border-radius: 10px;
-  background: #6b6fd8;
+  background: #111111;
   color: #ffffff;
   font: inherit;
   font-size: 14px;
@@ -62,7 +62,7 @@
 }
 
 .resource-unavailable button:hover:not(:disabled) {
-  background: #5b5fc7;
+  background: #000000;
 }
 
 .resource-unavailable button:disabled {
@@ -71,11 +71,11 @@
 }
 
 .resource-unavailable .request-done {
-  color: #087f70;
+  color: #111111;
   font-weight: 700;
 }
 
 .resource-unavailable .request-error {
-  color: #b3342f;
+  color: #111111;
   font-weight: 600;
 }

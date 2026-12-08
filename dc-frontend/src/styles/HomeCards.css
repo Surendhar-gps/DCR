@@ -3,19 +3,19 @@
    instead of the stronger green lining used on other pages. */
 
 .app-shell .main .quick-panel {
-  border: 1px solid #e3e8f8;
+  border: 1px solid #e5e5e5;
   background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 8px 22px rgba(154, 156, 234, 0.05);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.05);
 }
 
 .app-shell .main .quick-card {
-  border: 1px solid #e3e8f8;
+  border: 1px solid #e5e5e5;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 6px 18px rgba(137, 95, 33, 0.07);
 }
 
 .app-shell .main .quick-card:hover {
-  border-color: #A2B9EE;
+  border-color: #2b2b2b;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 10px 22px rgba(154, 156, 234, 0.12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
 }

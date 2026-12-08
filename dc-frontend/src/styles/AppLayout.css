@@ -2,12 +2,12 @@
    Scoped under .app-shell so it cannot affect Login and Register pages. */
 
 .app-shell {
-  --teal: #9A9CEA;
-  --teal-dark: #6b6fd8;
-  --ink: #14252c;
-  --muted: #536675;
-  --line: #dce2f5;
-  --mint: #eef0fd;
+  --teal: #111111;
+  --teal-dark: #111111;
+  --ink: #111111;
+  --muted: #525252;
+  --line: #e5e5e5;
+  --mint: #f3f3f3;
 
   --topbar-h: 70px;
   --sidebar-width: 210px;
@@ -15,7 +15,7 @@
   min-height: 100vh;
   color: var(--ink);
   font-family: Inter, "Segoe UI", Arial, sans-serif;
-  background: linear-gradient(115deg, #f6f7ff 0%, #fff 54%, #f2fcf9 100%);
+  background: linear-gradient(115deg, #fafafa 0%, #fff 54%, #fafafa 100%);
 }
 
 .app-shell button,
@@ -37,8 +37,8 @@
   gap: 14px;
   padding: 0 34px;
   background: rgba(255, 255, 255, 0.96);
-  border-bottom: 1px solid #dce2f5;
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+  border-bottom: 1px solid #e5e5e5;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 
   position: sticky;
   top: 0;
@@ -55,7 +55,7 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #203541;
+  color: #111111;
 }
 
 .menu-button svg {
@@ -64,7 +64,7 @@
 }
 
 .menu-button:hover {
-  background: #f2f5ff;
+  background: #f4f4f4;
 }
 
 .brand {
@@ -84,7 +84,7 @@
 .top-divider {
   height: 42px;
   width: 1px;
-  background: #cfd6ef;
+  background: #d4d4d4;
 }
 
 .page-label {
@@ -114,13 +114,13 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #203541;
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+  color: #111111;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 }
 
 .icon-button:hover,
 .profile-button:hover {
-  background: #f2f5ff;
+  background: #f4f4f4;
 }
 
 .icon-button svg {
@@ -169,7 +169,7 @@
   display: grid;
   place-items: center;
   color: white;
-  background: linear-gradient(135deg, #9A9CEA, #6b6fd8);
+  background: linear-gradient(135deg, #111111, #111111);
   font-size: 20px;
   font-weight: 600;
 }
@@ -183,7 +183,7 @@
   background: white;
   border: 1px solid var(--line);
   border-radius: 13px;
-  box-shadow: 0 12px 30px rgba(82, 88, 142, 0.13);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.13);
   display: none;
   z-index: 300;
 }
@@ -208,7 +208,7 @@
 
 .profile-menu a:hover,
 .profile-menu button:hover {
-  background: #f2f5ff;
+  background: #f4f4f4;
   color: var(--teal-dark);
 }
 
@@ -231,8 +231,8 @@
   padding: 38px 13px 25px;
 
   background: rgba(255, 255, 255, 0.96);
-  border-right: 1px solid #dce2f5;
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+  border-right: 1px solid #e5e5e5;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 
   overflow-y: auto;
   overflow-x: hidden;
@@ -266,7 +266,7 @@
   border: 0;
   background: transparent;
   border-radius: 13px;
-  color: #17232b;
+  color: #111111;
   text-decoration: none;
   text-align: left;
   font-size: 18px;
@@ -281,19 +281,20 @@
 }
 
 .nav-link:hover {
-  background: #f4f7ff;
+  background: #f7f7f7;
   color: var(--teal-dark);
 }
 
 .nav-link.active {
-  background: #eef0fd;
-  color: #6b6fd8;
-  font-weight: 700;
+  background: #111111;
+  color: #ffffff;
+  font-weight: 650;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
 .nav-separator {
   height: 1px;
-  background: #dce2f5;
+  background: #e5e5e5;
   margin: 21px 22px 20px;
 }
 
@@ -304,8 +305,8 @@
   flex: 1;
   min-width: 0;
   margin-left: var(--sidebar-width);
-  padding: 52px clamp(28px, 4.2vw, 70px) 48px;
-  overflow: hidden;
+  padding: 24px clamp(16px, 3vw, 48px) 84px;
+  overflow-x: hidden;
 }
 
 .main::before,
@@ -323,7 +324,7 @@
   top: -180px;
   left: -160px;
   border-radius: 0 0 70% 0;
-  background: linear-gradient(135deg, #A2B9EE, rgba(162, 220, 238, 0.3));
+  background: linear-gradient(135deg, #e8e8e8, rgba(240, 240, 240, 0.2));
   transform: rotate(-9deg);
 }
 
@@ -331,7 +332,7 @@
   right: -280px;
   bottom: -230px;
   border-radius: 70% 0 0 0;
-  background: linear-gradient(315deg, #ADEEE2, rgba(173, 238, 226, 0.25));
+  background: linear-gradient(315deg, #ededed, rgba(235, 235, 235, 0.25));
   transform: rotate(-10deg);
 }
 
@@ -343,23 +344,23 @@
   padding: 0 20px;
   text-align: center;
   font-family: Inter, "Segoe UI", Arial, sans-serif;
-  color: #14252c;
+  color: #111111;
 }
 
 .coming-soon h1 {
   margin: 0 0 10px;
   font-size: 38px;
-  color: #5b5fc7;
+  color: #000000;
 }
 
 .coming-soon p {
   margin: 0 0 18px;
-  color: #536675;
+  color: #525252;
   font-size: 18px;
 }
 
 .coming-soon a {
-  color: #6b6fd8;
+  color: #111111;
   font-weight: 600;
   text-decoration: none;
 }
@@ -480,7 +481,7 @@
     height: var(--topbar-h);
     margin-bottom: 14px;
     padding: 0 4px 0 8px;
-    border-bottom: 1px solid #dce2f5;
+    border-bottom: 1px solid #e5e5e5;
   }
 
   .drawer-logo {
@@ -498,7 +499,7 @@
     border: 0;
     border-radius: 12px;
     background: transparent;
-    color: #203541;
+    color: #111111;
   }
 
   .drawer-close svg {
@@ -507,7 +508,7 @@
   }
 
   .drawer-close:hover {
-    background: #f2f5ff;
+    background: #f4f4f4;
   }
 
   .drawer-backdrop {
@@ -526,7 +527,7 @@
   /* The page uses the full width */
   .main {
     margin-left: 0;
-    padding: 28px 18px 35px;
+    padding: 18px 14px 86px;
   }
 
   .main::before,
@@ -579,7 +580,7 @@
   }
 
   .main {
-    padding: 24px 14px 30px;
+    padding: 14px 10px 84px;
   }
 }
 
@@ -603,7 +604,7 @@
   place-items: center;
   border: 2px solid #ffffff;
   border-radius: 999px;
-  background: #e5484d;
+  background: #111111;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -612,5 +613,8 @@
 
 /* More sidebar tabs: slightly tighter so they fit on short screens */
 .sidebar .nav-link {
-  min-height: 56px;
+  min-height: 48px;
+  font-size: 15.5px;
+  padding: 0 20px;
+  gap: 13px;
 }

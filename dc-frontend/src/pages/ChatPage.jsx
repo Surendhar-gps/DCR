@@ -12,9 +12,28 @@ import '../styles/NewModules.css';
 
 const DISAPPEAR_OPTIONS = [
   { label: 'Disappearing: Off', value: '' },
-  { label: 'Disappearing: 1 minute', value: '60' },
-  { label: 'Disappearing: 1 hour', value: '3600' },
-  { label: 'Disappearing: 24 hours', value: '86400' },
+  { label: 'Disappearing: 1 min', value: '60' },
+  { label: 'Disappearing: 1 hr', value: '3600' },
+  { label: 'Disappearing: 24 hrs', value: '86400' },
+];
+
+const EMOJI_CATEGORIES = [
+  {
+    name: 'Smileys',
+    emojis: ['😀', '😄', '😁', '😂', '🤣', '😊', '🙂', '😉', '😍', '🥳', '😎', '🤔', '😅', '😭', '😴', '🤯'],
+  },
+  {
+    name: 'Gestures',
+    emojis: ['👍', '👎', '👏', '🙌', '🤝', '🙏', '✌️', '🤞', '👌', '💪', '👋', '🫡', '✍️', '☝️', '👀', '💯'],
+  },
+  {
+    name: 'Study',
+    emojis: ['📚', '📖', '📝', '💻', '🧠', '📄', '📎', '📌', '⏰', '🔔', '✅', '🎯', '🚀', '💡', '🔥', '⭐'],
+  },
+  {
+    name: 'Symbols',
+    emojis: ['❤️', '🖤', '🤍', '✨', '⚡', '🎉', '🏆', '📣', '💬', '❓', '❗', '✔️', '❌', '🔒', '⏱️', '📅'],
+  },
 ];
 
 function formatTime(value) {
@@ -33,8 +52,12 @@ export default function ChatPage() {
   const [draft, setDraft] = useState('');
   const [taggedResources, setTaggedResources] = useState([]);
   const [sending, setSending] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiCatIndex, setEmojiCatIndex] = useState(0);
   const [error, setError] = useState('');
+
   const bottomRef = useRef(null);
+  const emojiWrapRef = useRef(null);
 
   const loadSidebar = useCallback(async () => {
     try {
@@ -74,6 +97,16 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [thread?.messages?.length]);
 
+  useEffect(() => {
+    function handleOutside(e) {
+      if (emojiWrapRef.current && !emojiWrapRef.current.contains(e.target)) {
+        setEmojiOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
   const contactEntries = useMemo(() => {
     const convByPeer = new Map(conversations.map((c) => [c.peer?.id, c]));
     const q = search.trim().toLowerCase();
@@ -106,6 +139,7 @@ export default function ChatPage() {
 
     try {
       setSending(true);
+      setEmojiOpen(false);
       setError('');
       await sendChatMessage({
         recipientId: selectedPeer.id,
@@ -134,25 +168,34 @@ export default function ChatPage() {
     }
   }
 
+  function insertEmoji(emoji) {
+    setDraft((prev) => `${prev}${emoji}`);
+  }
+
   return (
     <main className="dc-page">
       <div className="dc-page-head">
         <div>
           <span className="dc-eyebrow">DIRECT MESSAGES</span>
           <h1>Chat</h1>
-          <p>Message any user, enable disappearing messages, and type / to tag resources.</p>
+          <p>Message any user, toggle disappearing messages, send emojis, and type / to tag resources.</p>
         </div>
       </div>
 
       {error && <div className="dc-error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <section className="dc-card chat-shell">
+      <section className={`dc-card chat-shell${selectedPeer ? ' has-active' : ''}`}>
         <aside className="chat-sidebar">
+          <div className="chat-sidebar-head">
+            <strong>Chats</strong>
+            <small style={{ color: '#525252', fontSize: 12 }}>{contactEntries.length} users</small>
+          </div>
+
           <div className="chat-sidebar-search">
             <input
               className="dc-input"
               type="search"
-              placeholder="Search users..."
+              placeholder="Search or start new chat..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -168,11 +211,19 @@ export default function ChatPage() {
                     key={user.id}
                     type="button"
                     className={`chat-user-item${active ? ' active' : ''}`}
-                    onClick={() => setSelectedPeer(user)}
+                    onClick={() => {
+                      setSelectedPeer(user);
+                      setEmojiOpen(false);
+                    }}
                   >
                     <span className="chat-avatar">{initials}</span>
                     <div className="chat-user-meta">
-                      <strong>{user.name}</strong>
+                      <div className="chat-user-top">
+                        <strong>{user.name}</strong>
+                        {conv?.lastMessageAt && (
+                          <span className="chat-user-time">{formatTime(conv.lastMessageAt)}</span>
+                        )}
+                      </div>
                       <small>
                         {conv?.lastMessage
                           ? conv.lastMessage
@@ -183,7 +234,7 @@ export default function ChatPage() {
                 );
               })
             ) : (
-              <p style={{ padding: 14, color: '#536675', fontSize: 13 }}>
+              <p style={{ padding: 14, color: '#525252', fontSize: 13 }}>
                 No other users found.
               </p>
             )}
@@ -195,14 +246,22 @@ export default function ChatPage() {
             <>
               <div className="chat-header">
                 <div className="chat-header-peer">
+                  <button
+                    type="button"
+                    className="chat-back-btn"
+                    onClick={() => setSelectedPeer(null)}
+                    aria-label="Back to chats"
+                  >
+                    ← Back
+                  </button>
                   <span className="chat-avatar">
                     {(selectedPeer.name || 'U').charAt(0).toUpperCase()}
                   </span>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: 15 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block', fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {selectedPeer.name}
                     </strong>
-                    <small style={{ color: '#536675', fontSize: 12 }}>
+                    <small style={{ color: '#525252', fontSize: 12 }}>
                       {selectedPeer.email}
                     </small>
                   </div>
@@ -244,7 +303,7 @@ export default function ChatPage() {
                     <div>
                       <strong>Start chatting with {selectedPeer.name}</strong>
                       <p style={{ marginTop: 6, fontSize: 13 }}>
-                        Type <code>/</code> to tag and share any uploaded resource.
+                        Use 😊 for emojis or type <code>/</code> to tag and share any uploaded resource.
                       </p>
                     </div>
                   </div>
@@ -252,7 +311,47 @@ export default function ChatPage() {
                 <div ref={bottomRef} />
               </div>
 
-              <div className="chat-composer">
+              <div className="chat-composer" ref={emojiWrapRef}>
+                {emojiOpen && (
+                  <div className="emoji-popover" role="dialog" aria-label="Emoji picker">
+                    <div className="emoji-tabs">
+                      {EMOJI_CATEGORIES.map((cat, idx) => (
+                        <button
+                          key={cat.name}
+                          type="button"
+                          className={`emoji-tab${emojiCatIndex === idx ? ' active' : ''}`}
+                          onClick={() => setEmojiCatIndex(idx)}
+                        >
+                          {cat.name}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="emoji-grid">
+                      {EMOJI_CATEGORIES[emojiCatIndex].emojis.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          className="emoji-cell"
+                          onClick={() => insertEmoji(em)}
+                          aria-label={`Insert ${em}`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="chat-emoji-btn"
+                  onClick={() => setEmojiOpen((v) => !v)}
+                  aria-label="Open emoji picker"
+                  title="Emojis"
+                >
+                  😊
+                </button>
+
                 <ResourceSlashInput
                   value={draft}
                   onChange={setDraft}
@@ -262,7 +361,7 @@ export default function ChatPage() {
                     setTaggedResources((prev) => prev.filter((r) => r.id !== id))
                   }
                   onSubmit={handleSend}
-                  placeholder="Write a message or type / to tag a resource..."
+                  placeholder="Type a message or / to tag a resource..."
                   disabled={sending}
                 />
 
@@ -272,16 +371,16 @@ export default function ChatPage() {
                   onClick={handleSend}
                   disabled={sending || (!draft.trim() && taggedResources.length === 0)}
                 >
-                  {sending ? 'Sending...' : 'Send'}
+                  {sending ? '...' : 'Send'}
                 </button>
               </div>
             </>
           ) : (
             <div className="chat-empty-state">
               <div>
-                <strong>Select a user to start chatting</strong>
+                <strong>Select a contact to start chatting</strong>
                 <p style={{ marginTop: 6, fontSize: 13 }}>
-                  Supports disappearing messages and <code>/</code> resource tagging.
+                  Supports emojis, disappearing messages, and <code>/</code> resource tagging.
                 </p>
               </div>
             </div>

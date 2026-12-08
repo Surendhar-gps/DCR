@@ -294,7 +294,7 @@ export default function GroupsPage() {
       {statusMsg && (
         <div
           className="dc-card"
-          style={{ padding: '10px 14px', marginBottom: 14, background: '#eefaf7', borderColor: '#ADEEE2' }}
+          style={{ padding: '10px 14px', marginBottom: 14, background: '#f5f5f5', borderColor: '#111111' }}
         >
           {statusMsg}
         </div>
@@ -492,7 +492,7 @@ export default function GroupsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 190px', gap: 10 }}>
+                <div className="group-task-form-row">
                   <input
                     className="dc-input"
                     placeholder={taskType === 'ASSIGNMENT' ? 'Assignment title *' : 'To-Do list title *'}

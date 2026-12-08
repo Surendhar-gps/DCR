@@ -117,14 +117,14 @@ export default function ChatbotWidget() {
 
           <div className="chatbot-body">
             {items.map((item) => (
-              <div key={item.id} className={`ai-msg ${item.role}`} style={{ maxWidth: '90%', padding: '10px 12px', fontSize: 13 }}>
+              <div key={item.id} className={`chatbot-msg ${item.role}`}>
                 <div>{item.text}</div>
                 {item.taggedResources?.length > 0 && (
                   <TaggedResourcePills resources={item.taggedResources} />
                 )}
               </div>
             ))}
-            {busy && <div className="ai-msg assistant" style={{ fontSize: 13 }}>Thinking...</div>}
+            {busy && <div className="chatbot-msg assistant">Thinking...</div>}
           </div>
 
           <div className="chatbot-foot">

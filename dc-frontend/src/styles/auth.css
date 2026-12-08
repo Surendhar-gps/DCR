@@ -2,10 +2,10 @@
    Everything is scoped under .auth-page so it cannot affect other pages. */
 
 .auth-page {
-  --teal: #9A9CEA;
-  --teal-dark: #6b6fd8;
-  --ink: #102b32;
-  --muted: #61737d;
+  --teal: #111111;
+  --teal-dark: #111111;
+  --ink: #111111;
+  --muted: #525252;
   position: relative;
   isolation: isolate;          /* keeps the background waves behind the card but above the page background */
   min-height: 100vh;
@@ -15,8 +15,8 @@
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: var(--ink);
   background:
-    radial-gradient(ellipse at 49% 47%, rgba(173, 238, 226, .42), transparent 38%),
-    linear-gradient(115deg, #f6f7ff 0%, #ffffff 53%, #f2fcf9 100%);
+    radial-gradient(ellipse at 49% 47%, rgba(235, 235, 235, .42), transparent 38%),
+    linear-gradient(115deg, #fafafa 0%, #ffffff 53%, #fafafa 100%);
 }
 
 /* ---------- decorative waves ---------- */
@@ -35,7 +35,7 @@
   top: -8vw; left: -9vw;
   border-radius: 0 0 68% 0 / 0 0 76% 0;
   transform: rotate(-9deg);
-  background: linear-gradient(135deg, #ADEEE2 5%, #A2B9EE 42%, rgba(162,220,238,.55) 73%, transparent 100%);
+  background: linear-gradient(135deg, #efefef 5%, #e2e2e2 42%, rgba(240,240,240,.55) 73%, transparent 100%);
   clip-path: ellipse(72% 58% at 27% 12%);
 }
 .auth-page .wave.bottom {
@@ -43,15 +43,15 @@
   width: 68vw; height: 40vw;
   transform: rotate(-9deg);
   border-radius: 70% 0 0 0;
-  background: linear-gradient(315deg, #A2DCEE 0%, #ADEEE2 40%, rgba(173,238,226,.55) 72%, transparent 100%);
+  background: linear-gradient(315deg, #e5e5e5 0%, #f0f0f0 40%, rgba(235,235,235,.55) 72%, transparent 100%);
   clip-path: ellipse(70% 56% at 76% 90%);
 }
 
 /* ---------- the card ---------- */
 .auth-card {
-  border: 1px solid rgba(198, 206, 240, .9);
+  border: 1px solid rgba(212, 212, 212, .9);
   background: rgba(255, 255, 255, .70);
-  box-shadow: 0 18px 48px rgba(154, 156, 234, .16), 0 3px 10px rgba(82, 88, 142, .06);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .16), 0 3px 10px rgba(0, 0, 0, .06);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   text-align: center;
@@ -92,17 +92,17 @@
   gap: 17px;
   padding: 0 20px;
   margin: 0 0 13px;
-  border: 1.8px solid #c6cef0;
+  border: 1.8px solid #d4d4d4;
   border-radius: 14px;
   background: rgba(255, 255, 255, .86);
-  box-shadow: 0 2px 5px rgba(82, 88, 142, .06);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .06);
   transition: border-color .2s, box-shadow .2s;
 }
 .auth-page .field:focus-within {
-  border-color: #9A9CEA;
-  box-shadow: 0 0 0 3px rgba(154, 156, 234, .13);
+  border-color: #111111;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, .13);
 }
-.auth-page .field > svg { width: 24px; height: 24px; flex: 0 0 auto; color: #182a2e; }
+.auth-page .field > svg { width: 24px; height: 24px; flex: 0 0 auto; color: #111111; }
 .auth-card.register .field { gap: 15px; padding: 0 18px; background: rgba(255,255,255,.88); }
 .auth-card.register .field > svg { width: 23px; height: 23px; }
 
@@ -117,17 +117,17 @@
   font: inherit;
   font-size: 16px;
 }
-.auth-page .field input::placeholder { color: #929aa3; opacity: 1; }
-.auth-page .field select { appearance: none; -webkit-appearance: none; cursor: pointer; color: #929aa3; }
+.auth-page .field input::placeholder { color: #737373; opacity: 1; }
+.auth-page .field select { appearance: none; -webkit-appearance: none; cursor: pointer; color: #737373; }
 .auth-page .field select:valid { color: var(--ink); }   /* grey while "Campus" placeholder is selected */
 .auth-page .field select option { color: var(--ink); }
-.auth-page .auth-card .field > svg.chevron { width: 19px; height: 19px; pointer-events: none; margin-left: 4px; color: #182a2e; }
+.auth-page .auth-card .field > svg.chevron { width: 19px; height: 19px; pointer-events: none; margin-left: 4px; color: #111111; }
 
 .toggle-password {
   border: 0;
   padding: 4px;
   background: transparent;
-  color: #52666b;
+  color: #525252;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -146,12 +146,12 @@
   font: inherit;
   font-size: 18px;
   font-weight: 700;
-  background: linear-gradient(105deg, #9A9CEA 0%, #A2B9EE 100%);
-  box-shadow: 0 7px 16px rgba(154, 156, 234, .18);
+  background: linear-gradient(105deg, #111111 0%, #2b2b2b 100%);
+  box-shadow: 0 7px 16px rgba(0, 0, 0, .18);
   transition: transform .15s, filter .15s, box-shadow .15s;
 }
 .auth-card.register .auth-button { height: 51px; font-size: 19px; }
-.auth-button:hover:not(:disabled) { filter: brightness(1.025); box-shadow: 0 9px 20px rgba(154, 156, 234,.24); }
+.auth-button:hover:not(:disabled) { filter: brightness(1.025); box-shadow: 0 9px 20px rgba(0, 0, 0,.24); }
 .auth-button:active:not(:disabled) { transform: translateY(1px); }
 .auth-button:disabled { opacity: .7; cursor: not-allowed; }   /* shown while waiting for the server */
 .auth-button .arrow { margin-left: 10px; font-size: 26px; vertical-align: -1px; }
@@ -169,13 +169,13 @@
   text-align: left;
   font-size: 15px;
 }
-.auth-page .error   { color: #d71912; background: #ffebeb; }
-.auth-page .success { color: #0a7a4b; background: #e6f9f1; margin: 0 0 14px; }
+.auth-page .error   { color: #111111; background: #f4f4f4; }
+.auth-page .success { color: #111111; background: #f3f3f3; margin: 0 0 14px; }
 .auth-page .error svg { width: 22px; height: 22px; flex: 0 0 auto; }
 .auth-card.register .error { font-size: 14px; gap: 13px; min-height: 40px; padding: 8px 17px; margin-top: 15px; }
 
 /* ---------- footers ---------- */
-.auth-page a { color: #6b6fd8; text-decoration: none; font-weight: 600; }
+.auth-page a { color: #111111; text-decoration: none; font-weight: 600; }
 .auth-page a:hover { text-decoration: underline; }
 
 .divider {
@@ -183,10 +183,10 @@
   align-items: center;
   gap: 13px;
   margin: 14px 0 13px;
-  color: #71818a;
+  color: #525252;
   font-size: 16px;
 }
-.divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: #cbd9dc; }
+.divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: #d4d4d4; }
 
 .login-footer {
   display: flex;
@@ -194,7 +194,7 @@
   justify-content: space-between;
   gap: 10px;
   font-size: 14px;
-  color: #536771;
+  color: #525252;
 }
 .login-footer .register-text { white-space: nowrap; }
 
@@ -204,10 +204,10 @@
   align-items: center;
   gap: 10px;
   margin-top: 23px;
-  color: #536771;
+  color: #525252;
   font-size: 15px;
 }
-.register-footer::before, .register-footer::after { content: ""; height: 1px; flex: 1; background: #d5e3e5; }
+.register-footer::before, .register-footer::after { content: ""; height: 1px; flex: 1; background: #e5e5e5; }
 .register-footer a { font-weight: 700; }
 
 /* ---------- small screens ---------- */

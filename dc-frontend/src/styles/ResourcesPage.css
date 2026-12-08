@@ -5,7 +5,7 @@
   margin: 0 auto;
   padding: 34px 40px 48px;
   box-sizing: border-box;
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
 }
 
 .resources-title {
@@ -32,17 +32,17 @@
   width: min(560px, 65%);
   min-height: 48px;
   padding: 0 18px;
-  border: 1px solid var(--border-color, #A2DCEE);
+  border: 1px solid var(--border-color, #e5e5e5);
   border-radius: 999px;
   background: var(--surface, #fff);
   box-sizing: border-box;
   transition: border-color 160ms ease, box-shadow 160ms ease;
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 }
 
 .resources-search:focus-within {
-  border-color: var(--accent-color, #6b6fd8);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #6b6fd8) 13%, transparent);
+  border-color: var(--accent-color, #111111);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #111111) 13%, transparent);
 }
 
 .resources-search svg,
@@ -55,7 +55,7 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
 }
 
 .resources-search input {
@@ -71,7 +71,7 @@
 }
 
 .resources-search input::placeholder {
-  color: var(--text-secondary, #9299a2);
+  color: var(--text-secondary, #6b6b6b);
 }
 
 .resources-filter-wrap {
@@ -86,21 +86,21 @@
   gap: 9px;
   min-height: 48px;
   padding: 0 17px;
-  border: 1px solid var(--border-color, #A2DCEE);
+  border: 1px solid var(--border-color, #e5e5e5);
   border-radius: 999px;
   background: var(--surface, #fff);
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease;
-  box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 }
 
 .resources-filter-button:hover,
 .resources-filter-button.is-open {
-  border-color: var(--accent-color, #6b6fd8);
+  border-color: var(--accent-color, #111111);
 }
 
 .resources-filter-button .resources-chevron {
@@ -120,7 +120,7 @@
   right: 0;
   width: 210px;
   padding: 10px;
-  border: 1px solid var(--border-color, #e1e5e9);
+  border: 1px solid var(--border-color, #e5e5e5);
   border-radius: 14px;
   background: var(--surface, #fff);
   box-shadow: 0 12px 30px rgba(20, 30, 40, 0.12);
@@ -128,7 +128,7 @@
 
 .resources-filter-heading {
   margin: 3px 9px 8px;
-  color: var(--text-secondary, #78818c);
+  color: var(--text-secondary, #525252);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -144,7 +144,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   text-align: left;
   font: inherit;
   font-size: 13px;
@@ -153,11 +153,11 @@
 
 .resources-filter-option:hover,
 .resources-filter-option.selected {
-  background: var(--surface-secondary, #f2f5ff);
+  background: var(--surface-secondary, #f4f4f4);
 }
 
 .resources-filter-option.selected {
-  color: var(--accent-color, #5b5fc7);
+  color: var(--accent-color, #000000);
   font-weight: 600;
 }
 
@@ -172,17 +172,17 @@
   flex-direction: column;
   min-height: 178px;
   padding: 20px;
-  border: 1px solid var(--border-color, #A2DCEE);
+  border: 1px solid var(--border-color, #e5e5e5);
   border-radius: 16px;
   background: var(--surface, #ffffff);
   box-sizing: border-box;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-   box-shadow: 0 8px 20px rgba(90, 96, 154, 0.16);
+   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
 }
 
 .resource-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent-color, #6b6fd8) 40%, #e6e9ec);
+  border-color: color-mix(in srgb, var(--accent-color, #111111) 40%, #e6e9ec);
   box-shadow: 0 9px 24px rgba(25, 40, 35, 0.07);
 }
 
@@ -199,8 +199,8 @@
   height: 42px;
   place-items: center;
   border-radius: 12px;
-  background: var(--surface-secondary, #f0f4ff);
-  color: var(--accent-color, #6b6fd8);
+  background: var(--surface-secondary, #f5f5f5);
+  color: var(--accent-color, #111111);
 }
 
 .resource-file-icon svg {
@@ -216,15 +216,15 @@
 .resource-type {
   padding: 5px 9px;
   border-radius: 999px;
-  background: var(--surface-secondary, #f0f4ff);
-  color: var(--text-secondary, #68736e);
+  background: var(--surface-secondary, #f5f5f5);
+  color: var(--text-secondary, #525252);
   font-size: 11px;
   font-weight: 600;
 }
 
 .resource-card-title {
   margin: 0 0 22px;
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
   font-size: 16px;
   line-height: 1.4;
   font-weight: 650;
@@ -240,19 +240,19 @@
 }
 
 .resource-rating {
-  color: var(--text-primary, #333a40);
+  color: var(--text-primary, #1f1f1f);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .resource-rating span {
-  color: #e4a62b;
+  color: #111111;
   margin-right: 3px;
 }
 
 .resource-date {
-  color: var(--text-secondary, #87908a);
+  color: var(--text-secondary, #6b6b6b);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -260,7 +260,7 @@
 .resources-empty {
   grid-column: 1 / -1;
   padding: 48px 20px;
-  border: 1px dashed var(--border-color, #dce2de);
+  border: 1px dashed var(--border-color, #e5e5e5);
   border-radius: 16px;
   text-align: center;
 }
@@ -271,7 +271,7 @@
 }
 
 .resources-empty span {
-  color: var(--text-secondary, #87908a);
+  color: var(--text-secondary, #6b6b6b);
   font-size: 13px;
 }
 
@@ -335,7 +335,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #6b6fd8;
+  background: #111111;
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -351,7 +351,7 @@
 
 .resources-tabs button,
 .resource-card-actions button {
-  border: 1px solid #d9dce3;
+  border: 1px solid #e5e5e5;
   border-radius: 8px;
   padding: 9px 14px;
   background: transparent;
@@ -360,15 +360,15 @@
 }
 
 .resources-tabs button.active {
-  background: #202b45;
+  background: #111111;
   color: white;
-  border-color: #202b45;
+  border-color: #111111;
 }
 
 .resource-card-uploader,
 .resource-card-department {
   font-size: 13px;
-  color: #737987;
+  color: #525252;
   margin: 6px 0;
 }
 
@@ -385,12 +385,12 @@
 }
 
 .resource-card-actions .resource-delete-button {
-  color: #c0392b;
-  border-color: #e5b8b4;
+  color: #111111;
+  border-color: #d4d4d4;
 }
 
 .resources-error {
-  color: #c0392b;
+  color: #111111;
   margin: 12px 0;
   font-size: 14px;
 }
@@ -409,11 +409,11 @@
   gap: 10px;
   margin: 0 0 16px;
   padding-bottom: 10px;
-  border-bottom: 2px solid var(--border-color, #A2DCEE);
+  border-bottom: 2px solid var(--border-color, #e5e5e5);
   font-size: 20px;
   line-height: 1.3;
   font-weight: 700;
-  color: var(--text-primary, #20242b);
+  color: var(--text-primary, #111111);
 }
 
 .subject-count {
@@ -424,8 +424,8 @@
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--surface-secondary, #f0f4ff);
-  color: var(--text-secondary, #68736e);
+  background: var(--surface-secondary, #f5f5f5);
+  color: var(--text-secondary, #525252);
   font-size: 12px;
   font-weight: 600;
 }
@@ -443,21 +443,21 @@
   padding: 5px 10px;
   border-radius: 999px;
   background: #e5e7eb;
-  color: #374151;
+  color: #262626;
   font-size: 11px;
   font-weight: 700;
 }
 
 /* Colours per type. The class comes from the type value, lower-cased
    (e.g. "Notes" -> kind-notes, "PYQ" -> kind-pyq). Add more as needed. */
-.kind-notes      { background: #dbeafe; color: #1d4ed8; }
+.kind-notes      { background: #f0f0f0; color: #111111; }
 .kind-pyq,
 .kind-question-paper,
-.kind-previous-year-questions { background: #fee2e2; color: #b91c1c; }
-.kind-assignment { background: #fef3c7; color: #b45309; }
-.kind-video      { background: #dcfce7; color: #15803d; }
+.kind-previous-year-questions { background: #efefef; color: #111111; }
+.kind-assignment { background: #f3f3f3; color: #111111; }
+.kind-video      { background: #efefef; color: #111111; }
 .kind-book,
-.kind-textbook   { background: #ede9fe; color: #6d28d9; }
+.kind-textbook   { background: #f3f3f3; color: #111111; }
 
 /* Title spacing now that the subject line is gone from the card */
 .resource-card-title {
@@ -467,7 +467,7 @@
 .resource-card-subject {
   margin: 0 0 6px;
   font-size: 13px;
-  color: #737987;
+  color: #525252;
 }
 
 /* ---------- Top Recommended block on Stay Updated ---------- */

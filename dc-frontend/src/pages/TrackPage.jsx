@@ -16,11 +16,11 @@ import "../styles/LearnPage.css";
 import "../styles/TrackPage.css";
 
 const FORMAT_STYLES = {
-  pdf: { label: "PDF", color: "#9A9CEA" },
-  doc: { label: "Word Docs", color: "#A2B9EE" },
-  ppt: { label: "Slides", color: "#A2DCEE" },
-  mp4: { label: "Videos", color: "#ADEEE2" },
-  other: { label: "Other", color: "#7B85B8" },
+  pdf: { label: "PDF", color: "#111111" },
+  doc: { label: "Word Docs", color: "#404040" },
+  ppt: { label: "Slides", color: "#737373" },
+  mp4: { label: "Videos", color: "#a3a3a3" },
+  other: { label: "Other", color: "#d4d4d4" },
 };
 
 function formatKey(filename) {
@@ -234,7 +234,7 @@ export default function TrackPage() {
                   <Bar
                     dataKey="uploads"
                     name="Uploads"
-                    fill="#9A9CEA"
+                    fill="#111111"
                     radius={[5, 5, 0, 0]}
                   />
                 </BarChart>
