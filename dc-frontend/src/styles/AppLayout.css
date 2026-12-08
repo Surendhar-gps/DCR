@@ -30,8 +30,10 @@
   background: var(--surface);
   border-bottom: 0;
   box-shadow: var(--shadow-topbar);
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 200;
 }
 
@@ -206,7 +208,8 @@
 
 .app-layout {
   display: flex;
-  min-height: calc(100vh - var(--topbar-h));
+  padding-top: var(--topbar-h);
+  min-height: 100vh;
   background: var(--bg);
 }
 
