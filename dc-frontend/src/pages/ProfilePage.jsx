@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResources } from '../context/ResourceContext';
 import { resolveResourceUrl } from '../services/api';
@@ -133,7 +134,7 @@ export default function ProfilePage() {
       {editing && (
         <div className="profile-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(false); }}>
           <form className="profile-edit-modal" onSubmit={saveProfile}>
-            <div className="profile-edit-modal-heading"><h2>Edit Profile</h2><button type="button" onClick={() => setEditing(false)} aria-label="Close">×</button></div>
+            <div className="profile-edit-modal-heading"><h2>Edit Profile</h2><button type="button" className="dc-icon-close" onClick={() => setEditing(false)} aria-label="Close"><X size={18} strokeWidth={2.2} /></button></div>
             <div className="profile-photo-editor">
               {profileImage ? <img src={profileImage} alt="Profile preview" /> : <div className="profile-photo-placeholder">{initials}</div>}
               <div><button type="button" className="profile-secondary-button" onClick={() => imageInput.current?.click()}>Change photo</button>

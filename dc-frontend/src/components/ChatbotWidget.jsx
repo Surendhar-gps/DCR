@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X, ArrowUp } from 'lucide-react';
 import { askRecileAi } from '../services/api';
 import { useResources } from '../context/ResourceContext';
 import ResourceSlashInput from './ResourceSlashInput';
@@ -106,12 +107,11 @@ export default function ChatbotWidget() {
             </div>
             <button
               type="button"
-              className="dc-btn-secondary"
-              style={{ padding: '4px 10px' }}
+              className="dc-icon-close"
               onClick={() => setOpen(false)}
               aria-label="Close chatbot"
             >
-              ×
+              <X size={17} strokeWidth={2.2} />
             </button>
           </header>
 
@@ -143,11 +143,12 @@ export default function ChatbotWidget() {
             <button
               type="button"
               className="dc-btn-primary"
-              style={{ padding: '10px 14px' }}
+              style={{ padding: '10px 12px', minHeight: 42 }}
               onClick={handleSend}
               disabled={busy || (!input.trim() && tagged.length === 0)}
+              aria-label="Send"
             >
-              Go
+              <ArrowUp size={18} strokeWidth={2.3} />
             </button>
           </div>
         </section>

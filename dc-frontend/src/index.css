@@ -28,10 +28,8 @@ body {
   font-size: 16px;
   background-color: #f8fafc;
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(37, 99, 235, 0.07), transparent 36%),
-    radial-gradient(circle at 88% 82%, rgba(17, 17, 17, 0.05), transparent 38%),
-    radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(circle at 12% 16%, rgba(37, 99, 235, 0.07), transparent 42%),
+    radial-gradient(circle at 88% 84%, rgba(17, 17, 17, 0.05), transparent 44%);
   background-attachment: fixed;
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -45,32 +43,36 @@ textarea {
   font-family: inherit;
 }
 
-/* D- Office brand mark */
-.doffice-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #0a0a0a;
-  text-decoration: none;
-  user-select: none;
+/* Artistic full-viewport backdrop */
+.doffice-art-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
-.doffice-badge {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-}
-
-.doffice-badge svg {
+.doffice-art-svg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
+/* D- Office clean text brand (no logo badge, no underline) */
+.doffice-brand,
+.doffice-brand * {
+  text-decoration: none !important;
+}
+
+.doffice-brand {
+  display: inline-flex;
+  align-items: center;
+  color: #0a0a0a;
+  user-select: none;
+}
+
 .doffice-wordmark {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -82,15 +84,14 @@ textarea {
 
 .doffice-brand.is-lg {
   justify-content: center;
-  margin-bottom: 10px;
-}
-
-.doffice-brand.is-lg .doffice-badge {
-  width: 42px;
-  height: 42px;
-  flex-basis: 42px;
+  margin-bottom: 12px;
 }
 
 .doffice-brand.is-lg .doffice-wordmark {
-  font-size: 27px;
+  font-size: 30px;
+}
+
+.dc-strike {
+  text-decoration: line-through;
+  color: #6b7280;
 }

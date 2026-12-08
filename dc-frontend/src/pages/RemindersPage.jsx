@@ -201,7 +201,9 @@ export default function RemindersPage() {
                     <span className="dc-badge">
                       Sent {r.sentCount} / {r.repeatCount}
                     </span>
-                    <strong style={{ fontSize: 15.5 }}>{r.title}</strong>
+                    <strong className={!r.active ? 'dc-strike' : ''} style={{ fontSize: 16 }}>
+                      {r.title}
+                    </strong>
                   </div>
 
                   {r.notes && (

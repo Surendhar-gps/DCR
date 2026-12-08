@@ -12,16 +12,11 @@
   --topbar-h: 70px;
   --sidebar-width: 210px;
 
+  position: relative;
   min-height: 100vh;
   color: #0a0a0a;
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: transparent;
-  background-image:
-    radial-gradient(circle at 18% 12%, rgba(37, 99, 235, 0.06), transparent 34%),
-    radial-gradient(circle at 86% 78%, rgba(37, 99, 235, 0.05), transparent 36%),
-    linear-gradient(to right, rgba(15, 23, 42, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.028) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+  background: transparent;
 }
 
 .app-shell button,
@@ -80,6 +75,8 @@
   display: flex;
   align-items: center;
   flex: 0 0 160px;
+  text-decoration: none;
+  color: inherit;
 }
 
 .brand-logo {
@@ -223,6 +220,8 @@
 /* ---------- sidebar + content ---------- */
 
 .app-layout {
+  position: relative;
+  z-index: 1;
   display: flex;
   min-height: calc(100vh - var(--topbar-h));
 }

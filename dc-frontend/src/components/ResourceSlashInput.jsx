@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { useResources } from '../context/ResourceContext';
 
 function findSlashMatch(text, cursorPos) {
@@ -184,7 +185,7 @@ export default function ResourceSlashInput({
                   aria-label={`Remove ${res.title}`}
                   onClick={() => onUntagResource(res.id)}
                 >
-                  ×
+                  <X size={13} strokeWidth={2.5} />
                 </button>
               )}
             </span>

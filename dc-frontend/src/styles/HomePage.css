@@ -2,6 +2,15 @@
    Sizes use clamp(min, scales-with-screen, max) so they match the design on a wide screen
    and shrink smoothly on a laptop. */
 
+.home-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-top: 12px;
+}
+
 .welcome {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -9,7 +18,19 @@
   gap: 25px;
   position: relative;
 }
-.welcome-copy { padding: 4px 0 16px clamp(8px, 2vw, 39px); }
+
+.welcome.welcome-clean {
+  display: block;
+  padding: clamp(28px, 3.4vw, 46px) clamp(24px, 3.6vw, 48px);
+  border: 1.5px solid rgba(37, 99, 235, 0.36);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08), 0 14px 36px rgba(15, 23, 42, 0.07);
+}
+
+.welcome-copy { padding: 0; }
 .eyebrow {
   margin: 0 0 clamp(8px, .8vw, 14px);
   font-size: clamp(26px, 2.34vw, 44px);

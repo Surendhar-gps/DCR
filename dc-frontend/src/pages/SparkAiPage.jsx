@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { askRecileAi } from '../services/api';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
@@ -183,7 +184,7 @@ export default function SparkAiPage() {
               aria-label="Send message to Spark AI"
               title="Send"
             >
-              ↑
+              <ArrowUp size={19} strokeWidth={2.4} />
             </button>
           </div>
           <p className="ai-footnote">

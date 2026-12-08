@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUp } from 'lucide-react';
 import {
   getUsers,
   getConversations,
@@ -381,7 +382,8 @@ export default function ChatPage() {
                     onClick={() => setSelectedPeer(null)}
                     aria-label="Back to chats"
                   >
-                    ← Back
+                    <ArrowLeft size={16} />
+                    <span>Back</span>
                   </button>
                   <span className="chat-avatar">
                     {(selectedPeer.name || 'U').charAt(0).toUpperCase()}
@@ -576,13 +578,17 @@ export default function ChatPage() {
                   >
                     <span className="vanish-pill" />
                     <span>
-                      {pullDistance >= 38
-                        ? vanishActive
+                      {pullDistance >= 38 ? (
+                        vanishActive
                           ? 'Release to turn OFF Disappearing Mode'
                           : 'Release to turn ON Disappearing Mode (1 hr)'
-                        : vanishActive
-                          ? '⏱ Disappearing Mode ON — Drag up or tap to turn OFF'
-                          : '↑ Drag up from bottom or tap to turn ON Disappearing Mode'}
+                      ) : vanishActive ? (
+                        '⏱ Disappearing Mode ON — Drag up or tap to turn OFF'
+                      ) : (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <ArrowUp size={14} /> Drag up from bottom or tap to turn ON Disappearing Mode
+                        </span>
+                      )}
                     </span>
                   </div>
 

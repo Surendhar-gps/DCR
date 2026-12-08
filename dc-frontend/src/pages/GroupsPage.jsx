@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { X } from 'lucide-react';
 import {
   getUsers,
   getGroups,
@@ -549,12 +550,13 @@ export default function GroupsPage() {
                         {todoDraftItems.length > 1 && (
                           <button
                             type="button"
-                            className="dc-btn-danger"
+                            className="dc-icon-close"
+                            aria-label="Remove checklist item"
                             onClick={() =>
                               setTodoDraftItems(todoDraftItems.filter((_, i) => i !== idx))
                             }
                           >
-                            ×
+                            <X size={15} strokeWidth={2.3} />
                           </button>
                         )}
                       </div>
@@ -614,7 +616,12 @@ export default function GroupsPage() {
                           <span className={`dc-badge ${(task.priority || 'medium').toLowerCase()}`}>
                             {task.priority || 'MEDIUM'}
                           </span>
-                          <strong style={{ fontSize: 16 }}>{task.title}</strong>
+                          <strong
+                            className={task.taskType === 'ASSIGNMENT' && task.completedByMe ? 'dc-strike' : ''}
+                            style={{ fontSize: 16.5 }}
+                          >
+                            {task.title}
+                          </strong>
                         </div>
 
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
