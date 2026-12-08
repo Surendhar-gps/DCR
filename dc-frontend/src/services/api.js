@@ -6,9 +6,15 @@ export const API_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:8080'
 ).replace(/\/+$/, '');
 const TOKEN_KEY = 'token';
+const REFRESH_TOKEN_KEY = 'doffice_refresh_token';
+export const SESSION_UNLOCK_KEY = 'doffice_session_unlocked';
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
+}
+
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
 function saveToken(token) {
@@ -19,14 +25,68 @@ function saveToken(token) {
   localStorage.setItem(TOKEN_KEY, cleanToken);
 }
 
+function saveSession(data) {
+  const token = extractToken(data);
+  if (!token) {
+    throw new Error('Authentication response did not contain a JWT token.');
+  }
+  saveToken(token);
+  if (data?.refreshToken) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, String(data.refreshToken));
+  }
+}
+
 export function logout() {
+  const rt = getRefreshToken();
+  if (rt) {
+    fetch(`${API_URL}/api/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: rt }),
+    }).catch(() => {});
+  }
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem('brainora_user');
+  sessionStorage.removeItem(SESSION_UNLOCK_KEY);
 }
 
 function handleUnauthorized() {
   logout();
-  localStorage.removeItem('brainora_user');
   window.dispatchEvent(new Event('brainora:unauthorized'));
+}
+
+let activeRefreshPromise = null;
+
+export async function tryRefreshAccessToken() {
+  const rt = getRefreshToken();
+  if (!rt) return null;
+  if (activeRefreshPromise) return activeRefreshPromise;
+
+  activeRefreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: rt }),
+      });
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          handleUnauthorized();
+        }
+        return null;
+      }
+      const data = await response.json();
+      saveSession(data);
+      return data;
+    } catch {
+      return null;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
 }
 
 function httpError(message, status) {
@@ -40,13 +100,18 @@ async function request(endpoint, options = {}) {
     auth = false,
     headers = {},
     body,
+    _retried = false,
     ...fetchOptions
   } = options;
 
   const requestHeaders = { ...headers };
 
   if (auth) {
-    const token = getToken();
+    let token = getToken();
+    if (!token && getRefreshToken()) {
+      await tryRefreshAccessToken();
+      token = getToken();
+    }
     if (!token) {
       throw new Error('Authentication token not found. Please log in again.');
     }
@@ -94,6 +159,12 @@ async function request(endpoint, options = {}) {
         : data;
 
     if (response.status === 401 && auth) {
+      if (!_retried && getRefreshToken()) {
+        const refreshed = await tryRefreshAccessToken();
+        if (refreshed?.token) {
+          return request(endpoint, { ...options, _retried: true });
+        }
+      }
       handleUnauthorized();
       throw httpError('Session expired or invalid token. Please log out and log in again.', 401);
     }
@@ -143,19 +214,45 @@ export async function login(credentials) {
     body: credentials,
   });
 
-  const token = extractToken(data);
-  if (!token) {
-    throw new Error('Login response did not contain a JWT token.');
-  }
-
-  saveToken(token);
+  saveSession(data);
   return data;
 }
 
-export async function register(userData) {
-  return request('/api/auth/register', {
+export function getRegistrationStatus() {
+  return request('/api/auth/registration-status', {
+    method: 'GET',
+  });
+}
+
+export function startRegistration(userData) {
+  return request('/api/auth/register/start', {
     method: 'POST',
     body: userData,
+  });
+}
+
+export async function verifyRegistration(pendingId, code) {
+  const data = await request('/api/auth/register/verify', {
+    method: 'POST',
+    body: { pendingId, code },
+  });
+  saveSession(data);
+  return data;
+}
+
+export function unlockAppWithCode(code) {
+  return request('/api/auth/unlock', {
+    method: 'POST',
+    body: { code },
+    auth: true,
+  });
+}
+
+export function changeLoginCode(payload) {
+  return request('/api/auth/change-login-code', {
+    method: 'POST',
+    body: payload,
+    auth: true,
   });
 }
 

@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResources } from '../context/ResourceContext';
 import { useToast } from '../context/ToastContext';
-import { resolveResourceUrl } from '../services/api';
+import { changeLoginCode, resolveResourceUrl } from '../services/api';
 import '../styles/ProfilePage.css';
 
 function formatDate(value) {
@@ -22,8 +22,12 @@ export default function ProfilePage() {
   const [profileImage, setProfileImage] = useState(user?.profileImage || '');
   const [imageError, setImageError] = useState('');
   const [search, setSearch] = useState('');
+  const [secForm, setSecForm] = useState({ currentCode: '', password: '', newCode: '', confirmNewCode: '' });
+  const [secSaving, setSecSaving] = useState(false);
+  const [secError, setSecError] = useState('');
+  const [secSuccess, setSecSuccess] = useState('');
 
-  const displayName = user?.name?.trim() || 'D- Office User';
+  const displayName = user?.name?.trim() || 'D-Office User';
   const instituteName =
     user?.campus ||
     user?.institute ||
@@ -107,6 +111,32 @@ export default function ProfilePage() {
     }
   }
 
+  async function handleSecuritySubmit(event) {
+    event.preventDefault();
+    setSecError('');
+    setSecSuccess('');
+    if (!/^[0-9]{4,8}$/.test(secForm.newCode)) {
+      setSecError('New login code must be 4 to 8 digits.');
+      return;
+    }
+    if (secForm.newCode !== secForm.confirmNewCode) {
+      setSecError('New login codes do not match.');
+      return;
+    }
+    setSecSaving(true);
+    try {
+      const res = await changeLoginCode(secForm);
+      setSecForm({ currentCode: '', password: '', newCode: '', confirmNewCode: '' });
+      const msg = res?.message || 'Login code updated successfully.';
+      setSecSuccess(msg);
+      toast.success(msg);
+    } catch (error) {
+      setSecError(error.message || 'Unable to update login code.');
+    } finally {
+      setSecSaving(false);
+    }
+  }
+
   return (
     <main className="profile-page">
       <header className="profile-heading">
@@ -155,6 +185,86 @@ export default function ProfilePage() {
           </form>
         </div>
       )}
+
+      <section className="profile-security-card" aria-labelledby="profile-security-title">
+        <div className="profile-security-header">
+          <div className="profile-security-icon" aria-hidden="true">
+            <ShieldCheck size={20} />
+          </div>
+          <div>
+            <h2 id="profile-security-title">Security · App Lock Code</h2>
+            <p>Change your 4 to 8 digit code required when opening D-Office.</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSecuritySubmit}>
+          <div className="profile-security-grid">
+            <label className="profile-security-field">
+              Current login code
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                placeholder="Current code"
+                value={secForm.currentCode}
+                onChange={(e) => setSecForm({ ...secForm, currentCode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                required
+              />
+            </label>
+
+            <label className="profile-security-field">
+              Account password
+              <input
+                type="password"
+                autoComplete="current-password"
+                placeholder="Your account password"
+                value={secForm.password}
+                onChange={(e) => setSecForm({ ...secForm, password: e.target.value })}
+                required
+              />
+            </label>
+
+            <label className="profile-security-field">
+              New login code (4–8 digits)
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                minLength={4}
+                maxLength={8}
+                placeholder="New numeric code"
+                value={secForm.newCode}
+                onChange={(e) => setSecForm({ ...secForm, newCode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                required
+              />
+            </label>
+
+            <label className="profile-security-field">
+              Confirm new login code
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                minLength={4}
+                maxLength={8}
+                placeholder="Re-enter new code"
+                value={secForm.confirmNewCode}
+                onChange={(e) => setSecForm({ ...secForm, confirmNewCode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                required
+              />
+            </label>
+          </div>
+
+          <div className="profile-security-actions">
+            <button type="submit" className="profile-save-button" disabled={secSaving}>
+              {secSaving ? 'Updating...' : 'Update login code'}
+            </button>
+            {secError && <span className="profile-edit-error" role="alert">{secError}</span>}
+            {secSuccess && <span style={{ color: 'var(--success)', fontSize: '13.5px', fontWeight: 600 }} role="status">{secSuccess}</span>}
+          </div>
+        </form>
+      </section>
 
       <section className="my-uploads-card">
         <div className="my-uploads-heading">

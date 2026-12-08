@@ -45,7 +45,7 @@ function LoginPage() {
       <main className="auth-card login">
         <div className="auth-brand-wrap"><BrandMark size="lg" /></div>
         <h1>Welcome Back!</h1>
-        <p className="auth-subtitle">Login to D- Office to continue</p>
+        <p className="auth-subtitle">Login to D-Office to continue</p>
 
         {/* Shown after a successful registration (RegisterPage sends this flag). */}
         {location.state?.registered && (

@@ -58,13 +58,15 @@
 
 .brand {
   width: auto;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   text-decoration: none;
   color: var(--text-primary);
   min-height: 44px;
-  padding-right: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .top-divider {

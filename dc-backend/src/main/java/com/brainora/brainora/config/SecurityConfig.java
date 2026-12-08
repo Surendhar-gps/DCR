@@ -49,7 +49,12 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
 
                 .requestMatchers(
-                    "/api/auth/**",
+                    "/api/auth/login",
+                    "/api/auth/register",
+                    "/api/auth/register/**",
+                    "/api/auth/registration-status",
+                    "/api/auth/refresh",
+                    "/api/auth/logout",
                     "/api/health"
                 ).permitAll()
 

@@ -5,6 +5,7 @@ import { useNotifications } from '../context/NotificationContext';
 import ChatbotWidget from './ChatbotWidget';
 import BrandMark from './BrandMark';
 import ThemeToggle from './ThemeToggle';
+import InstallAppPrompt from './InstallAppPrompt';
 import {
   DashboardIcon,
   UserIcon,
@@ -117,7 +118,7 @@ function AppLayout() {
           <MenuIcon />
         </button>
 
-        <Link className="brand" to="/" aria-label="D- Office home">
+        <Link className="brand" to="/" aria-label="D-Office home">
           <BrandMark />
         </Link>
         <div className="top-divider" aria-hidden="true" />
@@ -131,6 +132,7 @@ function AppLayout() {
 
         <div className="top-spacer" />
 
+        <InstallAppPrompt />
         <ThemeToggle />
 
         <Link

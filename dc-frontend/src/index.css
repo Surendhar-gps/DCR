@@ -162,11 +162,10 @@ a {
   color: inherit;
 }
 
-/* Reusable light-blue hover & keyboard focus outline across all cards, tiles, nav links & buttons */
+/* Reusable light-blue hover & keyboard focus outline across all cards, tiles, nav links & buttons (brand logo excluded) */
 .hover-ring,
 button:not(:disabled),
 [role="button"],
-.brand,
 .nav-link,
 .icon-button,
 .profile-button,
@@ -200,7 +199,6 @@ button:not(:disabled),
   .hover-ring,
   button:not(:disabled),
   [role="button"],
-  .brand,
   .nav-link,
   .icon-button,
   .profile-button,
@@ -238,7 +236,6 @@ button:not(:disabled),
     .hover-ring,
     button:not(:disabled),
     [role="button"],
-    .brand,
     .nav-link,
     .icon-button,
     .profile-button,
@@ -276,7 +273,6 @@ button:not(:disabled),
     .hover-ring,
     button:not(:disabled),
     [role="button"],
-    .brand,
     .nav-link,
     .icon-button,
     .profile-button,
@@ -307,7 +303,28 @@ button:not(:disabled),
   }
 }
 
-/* D-Office brand text */
+/* D-Office brand text — always plain text, no box/outline/border/background */
+.brand,
+.brand:hover,
+.brand:active,
+.brand:focus,
+.brand:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+}
+
+.brand:focus-visible .doffice-wordmark {
+  text-decoration: underline !important;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+
 .doffice-brand,
 .doffice-brand * {
   text-decoration: none !important;
@@ -316,7 +333,11 @@ button:not(:disabled),
 .doffice-brand {
   display: inline-flex;
   align-items: center;
+  font-family: var(--font-sans);
   color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  padding: 0;
   user-select: none;
 }
 
@@ -477,4 +498,309 @@ button:not(:disabled),
     left: 12px;
     width: auto;
   }
+}
+
+/* PWA install prompt */
+.install-app-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install-app-btn:hover {
+  border-color: var(--hover-border);
+  box-shadow: var(--hover-ring);
+}
+
+.install-ios-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.install-ios-hint button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+  padding: 2px;
+}
+
+/* Full-screen App Lock gate */
+.app-lock-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.app-lock-card {
+  width: min(100%, 420px);
+  padding: 34px 28px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.app-lock-brand {
+  margin-bottom: 14px;
+}
+
+.app-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-lock-card h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+
+.app-lock-subtitle {
+  margin: 6px 0 22px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.app-lock-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-lock-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.app-lock-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-align: center;
+}
+
+.app-lock-input-wrap input::placeholder {
+  letter-spacing: normal;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.app-lock-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+
+.app-lock-submit {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-lock-submit:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.app-lock-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.app-lock-error {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.app-lock-forgot {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.app-lock-forgot-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-lock-forgot-btn:hover {
+  text-decoration: underline;
+}
+
+/* Register closed & verification code step */
+.register-closed-box {
+  margin: 18px 0 8px;
+  padding: 20px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.register-step-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.register-back-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.register-back-btn:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+/* Profile security section */
+.profile-security-card {
+  margin-top: 22px;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-security-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.profile-security-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.profile-security-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.profile-security-header p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.profile-security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.profile-security-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.profile-security-field input {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.profile-security-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.profile-security-actions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }

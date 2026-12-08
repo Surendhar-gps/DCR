@@ -10,9 +10,11 @@ import { useAuth } from "./context/AuthContext";
 import { ResourceProvider, useResources } from "./context/ResourceContext";
 import { RatingProvider } from "./context/RatingContext";
 import { NotificationProvider } from "./context/NotificationContext";
+import AppLayout from "./components/AppLayout";
+import AppLockScreen from "./components/AppLockScreen";
+import BrandMark from "./components/BrandMark";
 import LearnSubjectPage from "./pages/LearnSubjectPage";
 import LearnBeyondPage from "./pages/LearnBeyondPage";
-import AppLayout from "./components/AppLayout";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
@@ -30,16 +32,39 @@ import GroupsPage from "./pages/GroupsPage";
 import RemindersPage from "./pages/RemindersPage";
 
 function ProtectedLayout() {
-  const { user } = useAuth();
+  const { user, authLoading, isUnlocked } = useAuth();
+
+  if (authLoading) {
+    return (
+      <div className="app-lock-page">
+        <div className="app-lock-card">
+          <div className="app-lock-brand">
+            <BrandMark size="lg" />
+          </div>
+          <p className="app-lock-subtitle">Restoring your workspace session...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  if (!isUnlocked) {
+    return <AppLockScreen />;
+  }
+
   return (
-    <AppLayout>
-      <Outlet />
-    </AppLayout>
+    <ResourceProvider>
+      <RatingProvider>
+        <NotificationProvider>
+          <AppLayout>
+            <Outlet />
+          </AppLayout>
+        </NotificationProvider>
+      </RatingProvider>
+    </ResourceProvider>
   );
 }
 
@@ -100,13 +125,5 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return (
-    <ResourceProvider>
-      <RatingProvider>
-        <NotificationProvider>
-          <AppRoutes />
-        </NotificationProvider>
-      </RatingProvider>
-    </ResourceProvider>
-  );
+  return <AppRoutes />;
 }

@@ -4,99 +4,156 @@ import {
   login as apiLogin,
   logout as apiLogout,
   getToken,
+  getRefreshToken,
+  tryRefreshAccessToken,
+  unlockAppWithCode,
+  SESSION_UNLOCK_KEY,
 } from '../services/api';
 
 const AuthContext = createContext(null);
 const USER_KEY = 'brainora_user';
 
-// ==========================================
-// LOAD SAVED USER
-// ==========================================
-
 function loadUser() {
   try {
     const saved = localStorage.getItem(USER_KEY);
-
-    return saved && getToken() ? JSON.parse(saved) : null;
+    const hasSession = Boolean(getToken() || getRefreshToken());
+    return saved && hasSession ? JSON.parse(saved) : null;
   } catch {
     return null;
   }
 }
 
-// ==========================================
-// AUTH PROVIDER
-// ==========================================
+function loadSessionUnlocked() {
+  try {
+    return sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function isTokenExpiringSoon(token) {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload.exp) return false;
+    return Date.now() >= payload.exp * 1000 - 120000;
+  } catch {
+    return true;
+  }
+}
+
+function buildUserObject(data) {
+  const institute =
+    data?.campus ||
+    data?.institute ||
+    data?.college ||
+    data?.collegeName ||
+    data?.institutionName ||
+    data?.institution ||
+    data?.user?.campus ||
+    data?.user?.institute ||
+    data?.user?.college ||
+    data?.user?.collegeName ||
+    '';
+
+  return {
+    name: data?.name || data?.user?.name || '',
+    email: data?.email || data?.user?.email || '',
+    role: data?.role || data?.user?.role || '',
+    campus: institute,
+    mobile:
+      data?.mobile ||
+      data?.phone ||
+      data?.user?.mobile ||
+      data?.user?.phone ||
+      '',
+    profileImage:
+      data?.profileImage ||
+      data?.user?.profileImage ||
+      '',
+  };
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadUser);
+  const [isUnlocked, setIsUnlocked] = useState(loadSessionUnlocked);
+  const [authLoading, setAuthLoading] = useState(() => {
+    const hasRefresh = Boolean(getRefreshToken());
+    return Boolean(loadUser() && hasRefresh && isTokenExpiringSoon(getToken()));
+  });
 
-  // api.js fires this event when the backend rejects the token (401).
   useEffect(() => {
-    const onUnauthorized = () => setUser(null);
+    const onUnauthorized = () => {
+      setUser(null);
+      setIsUnlocked(false);
+    };
     window.addEventListener('brainora:unauthorized', onUnauthorized);
     return () =>
       window.removeEventListener('brainora:unauthorized', onUnauthorized);
   }, []);
 
-  // ========================================
-  // LOGIN
-  // ========================================
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      const rt = getRefreshToken();
+      if (!rt) {
+        if (active) setAuthLoading(false);
+        return;
+      }
+      if (!isTokenExpiringSoon(getToken()) && loadUser()) {
+        if (active) setAuthLoading(false);
+        return;
+      }
+      const data = await tryRefreshAccessToken();
+      if (active && data) {
+        const u = buildUserObject(data);
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
+        setUser(u);
+      }
+      if (active) setAuthLoading(false);
+    }
+    restoreSession();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function markSessionUnlocked() {
+    try {
+      sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setIsUnlocked(true);
+  }
 
   async function login(credentials) {
     const data = await apiLogin(credentials);
-    console.log('COMPLETE LOGIN RESPONSE:', data);
-
-    // Support different backend response formats.
-    const institute =
-      data?.campus ||
-      data?.institute ||
-      data?.college ||
-      data?.collegeName ||
-      data?.institutionName ||
-      data?.institution ||
-      data?.user?.campus ||
-      data?.user?.institute ||
-      data?.user?.college ||
-      data?.user?.collegeName ||
-      '';
-
-    const u = {
-      name: data?.name || data?.user?.name || '',
-      email: data?.email || data?.user?.email || '',
-      role: data?.role || data?.user?.role || '',
-
-      // Store institute under one consistent property.
-      campus: institute,
-
-      mobile:
-        data?.mobile ||
-        data?.phone ||
-        data?.user?.mobile ||
-        data?.user?.phone ||
-        '',
-
-      profileImage:
-        data?.profileImage ||
-        data?.user?.profileImage ||
-        '',
-    };
-
-    console.log('Logged-in user profile:', u);
-
+    const u = buildUserObject(data);
     localStorage.setItem(USER_KEY, JSON.stringify(u));
     setUser(u);
-
+    markSessionUnlocked();
     return u;
   }
 
-  // ========================================
-  // UPDATE PROFILE
-  // ========================================
+  function completeRegistration(data) {
+    const u = buildUserObject(data);
+    localStorage.setItem(USER_KEY, JSON.stringify(u));
+    setUser(u);
+    markSessionUnlocked();
+    return u;
+  }
+
+  async function unlockSession(code) {
+    await unlockAppWithCode(code);
+    markSessionUnlocked();
+  }
 
   function updateUser(updates) {
     setUser((current) => {
       if (!current) return current;
-
       const next = {
         ...current,
         name: updates.name ?? current.name,
@@ -104,44 +161,40 @@ export function AuthProvider({ children }) {
         profileImage:
           updates.profileImage ?? current.profileImage ?? '',
       };
-
       localStorage.setItem(USER_KEY, JSON.stringify(next));
-
       return next;
     });
   }
 
-  // ========================================
-  // LOGOUT
-  // ========================================
-
   function logout() {
     apiLogout();
     localStorage.removeItem(USER_KEY);
+    try {
+      sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+    } catch {
+      // Ignore
+    }
     setUser(null);
+    setIsUnlocked(false);
   }
-
-  // ========================================
-  // CONTEXT
-  // ========================================
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        authLoading,
+        isUnlocked,
         login,
-        logout,
+        completeRegistration,
+        unlockSession,
         updateUser,
+        logout,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
 }
-
-// ==========================================
-// CUSTOM AUTH HOOK
-// ==========================================
 
 export function useAuth() {
   return useContext(AuthContext);

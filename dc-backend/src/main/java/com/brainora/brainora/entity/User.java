@@ -1,6 +1,8 @@
 package com.brainora.brainora.entity;
 
-import jakarta.persistence.Column;   // JPA annotations that map this class to a database table
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -9,28 +11,36 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-@Entity                          // "this class is a database table"
-@Table(name = "users")           // table name; "user" is a reserved word in databases, so we use "users"
+@Entity
+@Table(name = "users")
 public class User {
 
-    @Id                                                    // primary key
-    @GeneratedValue(strategy = GenerationType.IDENTITY)    // database auto-numbers: 1, 2, 3...
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String name;
 
-    @Column(unique = true, nullable = false)   // no two users can share an email
+    @Column(unique = true, nullable = false)
     private String email;
 
     @Column(nullable = false)
-    private String passwordHash;               // we store the HASH, never the real password
+    private String passwordHash;
 
     private String campus;
 
-    @Enumerated(EnumType.STRING)               // store "STUDENT" as text, not as a number
+    @Enumerated(EnumType.STRING)
     private Role role;
 
-    // JPA needs getters and setters to read and write the fields
+    @Column(unique = true)
+    private Integer accountSlot;
+
+    private String loginCodeHash;
+
+    private int loginCodeFailedAttempts = 0;
+
+    private LocalDateTime loginCodeLockedUntil;
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -42,4 +52,12 @@ public class User {
     public void setCampus(String campus) { this.campus = campus; }
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+    public Integer getAccountSlot() { return accountSlot; }
+    public void setAccountSlot(Integer accountSlot) { this.accountSlot = accountSlot; }
+    public String getLoginCodeHash() { return loginCodeHash; }
+    public void setLoginCodeHash(String loginCodeHash) { this.loginCodeHash = loginCodeHash; }
+    public int getLoginCodeFailedAttempts() { return loginCodeFailedAttempts; }
+    public void setLoginCodeFailedAttempts(int loginCodeFailedAttempts) { this.loginCodeFailedAttempts = loginCodeFailedAttempts; }
+    public LocalDateTime getLoginCodeLockedUntil() { return loginCodeLockedUntil; }
+    public void setLoginCodeLockedUntil(LocalDateTime loginCodeLockedUntil) { this.loginCodeLockedUntil = loginCodeLockedUntil; }
 }
