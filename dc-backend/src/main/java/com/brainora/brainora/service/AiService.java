@@ -92,7 +92,7 @@ public class AiService {
     public record HistoryTurn(String role, String text) {
     }
 
-    public record AttachedResource(Long id, String title, String filename) {
+    public record AttachedResource(Long id, String title, String filename, Integer page) {
     }
 
     public record AiStatus(boolean configured, String provider, String model) {
@@ -101,7 +101,8 @@ public class AiService {
     public record AiResponse(
             String answer,
             boolean configured,
-            List<AttachedResource> attachedResources
+            List<AttachedResource> attachedResources,
+            List<String> suggestions
     ) {
     }
 
@@ -113,6 +114,7 @@ public class AiService {
             List<HistoryTurn> sanitizedHistory,
             String userMessage,
             List<AttachedResource> attachedResources,
+            List<String> suggestions,
             String unreadableMessage
     ) {
     }
@@ -129,7 +131,12 @@ public class AiService {
     public AiResponse ask(String prompt, List<Long> resourceIds, List<HistoryTurn> history) {
         PromptPayload payload = preparePromptPayload(prompt, resourceIds, history);
         if (payload.unreadableMessage() != null) {
-            return new AiResponse(payload.unreadableMessage(), true, payload.attachedResources());
+            return new AiResponse(
+                    payload.unreadableMessage(),
+                    true,
+                    payload.attachedResources(),
+                    List.of()
+            );
         }
 
         String resolvedKey = resolveApiKey();
@@ -137,21 +144,23 @@ public class AiService {
             return new AiResponse(
                     "Spark AI cannot answer right now because `AI_API_KEY` is not configured on the backend server. Please configure it in `dc-backend/.env` and restart the server.",
                     false,
-                    payload.attachedResources()
+                    payload.attachedResources(),
+                    List.of()
             );
         }
 
         try {
             String answer = generateWithFallback(resolvedKey, payload);
-            return new AiResponse(answer, true, payload.attachedResources());
+            return new AiResponse(answer, true, payload.attachedResources(), payload.suggestions());
         } catch (AiUserException ex) {
-            return new AiResponse(ex.getMessage(), false, payload.attachedResources());
+            return new AiResponse(ex.getMessage(), false, payload.attachedResources(), List.of());
         } catch (Exception ex) {
             log.warn("Unexpected AI error: {}", ex.getMessage());
             return new AiResponse(
                     "Spark AI ran into a temporary issue while contacting the AI service. Please try again in a moment.",
                     false,
-                    payload.attachedResources()
+                    payload.attachedResources(),
+                    List.of()
             );
         }
     }
@@ -172,7 +181,11 @@ public class AiService {
             try {
                 if (payload.unreadableMessage() != null) {
                     sendSseEvent(emitter, Map.of("token", payload.unreadableMessage()));
-                    sendSseEvent(emitter, Map.of("done", true, "attachedResources", payload.attachedResources()));
+                    sendSseEvent(emitter, Map.of(
+                            "done", true,
+                            "attachedResources", payload.attachedResources(),
+                            "suggestions", List.of()
+                    ));
                     emitter.complete();
                     return;
                 }
@@ -191,7 +204,11 @@ public class AiService {
 
                 streamWithFallback(resolvedKey, payload, emitter, cancelled);
                 if (!cancelled.get()) {
-                    sendSseEvent(emitter, Map.of("done", true, "attachedResources", payload.attachedResources()));
+                    sendSseEvent(emitter, Map.of(
+                            "done", true,
+                            "attachedResources", payload.attachedResources(),
+                            "suggestions", payload.suggestions()
+                    ));
                     emitter.complete();
                 }
             } catch (AiUserException ex) {
@@ -234,24 +251,32 @@ public class AiService {
         if (resourceIds != null && !resourceIds.isEmpty()) {
             List<Long> uniqueIds = resourceIds.stream().distinct().limit(3).toList();
             int perResourceBudget = Math.max(8000, MAX_TOTAL_CONTEXT_CHARS / uniqueIds.size());
+            int sourceIndex = 0;
             for (Long id : uniqueIds) {
                 StudyResource resource = resourceService.getResource(id);
-                attached.add(new AttachedResource(
-                        resource.getId(),
-                        resource.getTitle(),
-                        resource.getOriginalFilename()
-                ));
-
+                sourceIndex++;
                 ExtractionOutcome outcome = extractResourceText(resource);
+                Integer matchedPage = null;
+
                 if (outcome.readable()) {
                     readableCount++;
                     String relevant = selectRelevantContext(outcome.text(), cleanPrompt, perResourceBudget);
-                    context.append("\n=== Resource: ").append(resource.getTitle())
-                            .append(" (").append(resource.getOriginalFilename()).append(") ===\n")
+                    matchedPage = detectMatchedPage(relevant, cleanPrompt);
+                    context.append("\n=== Source [").append(sourceIndex).append("]: ")
+                            .append(resource.getTitle())
+                            .append(" (").append(resource.getOriginalFilename()).append(")")
+                            .append(" ===\n")
                             .append(relevant).append("\n");
                 } else {
                     unreadableReasons.add(resource.getTitle() + ": " + outcome.text());
                 }
+
+                attached.add(new AttachedResource(
+                        resource.getId(),
+                        resource.getTitle(),
+                        resource.getOriginalFilename(),
+                        matchedPage
+                ));
             }
         }
 
@@ -261,19 +286,27 @@ public class AiService {
                     + ").\n\n**What to try:**\n"
                     + "- Upload a text-based PDF, DOCX, PPTX, or TXT file instead of a scanned image-only PDF.\n"
                     + "- Or paste the question or text directly into the prompt bar and I will solve or explain it right away.";
-            return new PromptPayload("", List.of(), cleanPrompt, attached, msg);
+            return new PromptPayload("", List.of(), cleanPrompt, attached, List.of(), msg);
         }
 
         StringBuilder system = new StringBuilder();
         system.append("""
-                You are Spark AI, an intelligent, helpful study, coding, and office assistant inside D-Office.
+                You are Spark AI, an intelligent, friendly study and engineering assistant in D-Office.
 
-                Core instructions:
-                1. Treat any attached resource(s) as primary reference context so you understand what topic, section, or question the user is referring to (such as "the first question in the PDF", "question 5", or "that algorithm").
-                2. NEVER refuse simply because a requested solution, explanation, translation, or programming language does not literally appear inside the resource. Use your general knowledge to help: convert code across languages (for example C or Java to Python), solve exercises, explain concepts step by step, summarize, make study notes, or generate practice quizzes.
-                3. When part of your answer goes beyond or translates what is written in the resource, state so briefly and transparently (for example: "The PDF provides the C solution; here is the equivalent Python version:"). Never fabricate content and claim it appears literally in the resource.
-                4. Only decline if a task is genuinely impossible (for example, the attached file is completely empty or image-only with zero readable text).
-                5. Format responses clearly using GitHub-Flavored Markdown (headings, bold emphasis, bullet lists, tables, and fenced code blocks with language tags like ```python).
+                Reply Style (Gemini style):
+                - Lead immediately with a crisp, direct answer in 1-2 sentences, then follow with a clear, well-paced explanation.
+                - Use short paragraphs, clear headings, bullet or numbered lists, and **bold** for key terms. Use tables only where comparison actually helps.
+                - Avoid filler ("Sure!", "Here you go!") and avoid dense walls of text. End with one brief follow-up idea only when helpful.
+
+                Formatting & Math Rules:
+                - Write simple complexity notation and dimensions as normal text or inline code — e.g. `O(V^2)`, `O(V + E)`, `O(n log n)`, V x V — NOT wrapped in `$`.
+                - Use LaTeX (`$...$` inline or `$$...$$` display block) ONLY for multi-term equations or mathematical formulas. Never leave stray or unmatched `$` characters.
+
+                Sources & Grounding:
+                - Treat attached resources (`Source [1]`, `Source [2]`, ...) as your primary context so you resolve references like "the first question in the PDF" or "question 5".
+                - NEVER refuse just because a requested language or answer isn't literally printed in the PDF. Use general knowledge to solve, translate code (e.g. C to Python), explain, summarize, or make quizzes, while briefly stating when extending beyond the file (e.g. "The PDF has the C solution; here is the equivalent in Python:").
+                - When a sentence uses content from a resource, add a numbered inline citation like `[1]` or `[2]` matching the source number. Never invent URLs or fake web links; only cite the provided sources.
+                - Only decline if a file is genuinely unreadable/empty, explaining why and what to try next.
                 """);
 
         if (!context.isEmpty()) {
@@ -294,7 +327,45 @@ public class AiService {
             }
         }
 
-        return new PromptPayload(system.toString(), sanitized, cleanPrompt, attached, null);
+        List<String> suggestions = buildFollowUpSuggestions(cleanPrompt, attached);
+        return new PromptPayload(system.toString(), sanitized, cleanPrompt, attached, suggestions, null);
+    }
+
+    private static Integer detectMatchedPage(String relevantText, String prompt) {
+        if (relevantText == null || relevantText.isBlank()) return null;
+        Set<String> keywords = extractKeywords(prompt);
+        Pattern pagePattern = Pattern.compile("\\[Page (\\d+)]");
+        String[] blocks = relevantText.split("(?=\\[Page \\d+])");
+        Integer firstSeenPage = null;
+        Integer bestPage = null;
+        int bestScore = 0;
+
+        for (String block : blocks) {
+            Matcher m = pagePattern.matcher(block);
+            if (!m.find()) continue;
+            int pageNum = Integer.parseInt(m.group(1));
+            if (firstSeenPage == null) firstSeenPage = pageNum;
+            int score = scoreChunk(block, keywords);
+            if (score > bestScore) {
+                bestScore = score;
+                bestPage = pageNum;
+            }
+        }
+        return bestPage != null ? bestPage : firstSeenPage;
+    }
+
+    private static List<String> buildFollowUpSuggestions(String prompt, List<AttachedResource> attached) {
+        String lower = prompt.toLowerCase(Locale.ROOT);
+        if (lower.contains("quiz") || lower.contains("practice question") || lower.contains("test me")) {
+            return List.of("Give hints only", "Explain the answers", "Make harder questions");
+        }
+        if (lower.contains("code") || lower.contains("python") || lower.contains("java") || lower.contains("c++") || lower.contains("algorithm")) {
+            return List.of("Explain line by line", "Trace with an example", "Time & space complexity");
+        }
+        if (!attached.isEmpty()) {
+            return List.of("Explain simpler", "Give an example", "Make a quiz");
+        }
+        return List.of("Explain simpler", "Give an example", "Summarize key points");
     }
 
     private String selectRelevantContext(String fullText, String prompt, int budget) {
@@ -871,7 +942,17 @@ public class AiService {
                 try (PDDocument doc = Loader.loadPDF(bytes)) {
                     PDFTextStripper stripper = new PDFTextStripper();
                     stripper.setSortByPosition(true);
-                    String text = stripper.getText(doc).trim();
+                    int pageCount = doc.getNumberOfPages();
+                    StringBuilder pagesText = new StringBuilder();
+                    for (int p = 1; p <= pageCount; p++) {
+                        stripper.setStartPage(p);
+                        stripper.setEndPage(p);
+                        String pageBody = stripper.getText(doc).trim();
+                        if (!pageBody.isEmpty()) {
+                            pagesText.append("[Page ").append(p).append("]\n").append(pageBody).append("\n\n");
+                        }
+                    }
+                    String text = pagesText.toString().trim();
                     if (text.isEmpty()) {
                         return new ExtractionOutcome("No selectable text found (may be scanned or empty PDF)", false);
                     }

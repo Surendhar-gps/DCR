@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, Copy, Plus, RotateCcw, Square } from 'lucide-react';
+import {
+  ArrowUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FileText,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Square,
+} from 'lucide-react';
 import { streamSparkAi } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { openResourcePreview } from '../utils/openResource';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import AiMarkdown from '../components/AiMarkdown';
@@ -12,22 +25,22 @@ const SESSION_KEY = 'doffice_spark_ai_session_v1';
 const STARTER_PROMPTS = [
   {
     title: 'Solve & translate from a PDF',
-    hint: 'Attach a resource with / and ask for code in Python, step-by-step explanations, or solutions.',
+    hint: 'Attach a resource with / and ask for Python code, step-by-step explanations, or solutions.',
     prompt: 'Give me the Python code and explanation for the first question in this resource.',
   },
   {
     title: 'Generate practice questions',
-    hint: 'Create exam-style questions and model answers from your notes.',
+    hint: 'Create exam-style questions and clear answers from your notes.',
     prompt: 'Create 5 practice questions with clear answers based on these topics.',
   },
   {
-    title: 'Explain a concept line by line',
-    hint: 'Break down complex algorithms, theories, or formulas with examples.',
-    prompt: 'Explain the key concepts simply step by step with concrete examples.',
+    title: 'Explain a concept simply',
+    hint: 'Break down complex algorithms, theories, or formulas step by step.',
+    prompt: 'Explain the key concepts simply with concrete examples.',
   },
   {
     title: 'Build a structured revision sheet',
-    hint: 'Turn notes or slides into organized bullet points and comparison tables.',
+    hint: 'Turn notes or slides into short headings, bullets, and comparison tables.',
     prompt: 'Make a clean revision summary with headings, key points, and a quick reference table.',
   },
 ];
@@ -43,14 +56,25 @@ function loadSessionMessages() {
   }
 }
 
+function defaultSuggestions(hasSources) {
+  return hasSources
+    ? ['Explain simpler', 'Give an example', 'Make a quiz']
+    : ['Explain simpler', 'Give an example', 'Summarize key points'];
+}
+
 export default function SparkAiPage() {
   const toast = useToast();
   const [messages, setMessages] = useState(loadSessionMessages);
   const [prompt, setPrompt] = useState('');
   const [attachedResources, setAttachedResources] = useState([]);
   const [streaming, setStreaming] = useState(false);
-  const [errorState, setErrorState] = useState(null); // { message, retryPayload }
+  const [errorState, setErrorState] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+
+  // User message editing state
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [editAttached, setEditAttached] = useState([]);
 
   const streamRef = useRef(null);
   const pinnedToBottomRef = useRef(true);
@@ -108,11 +132,21 @@ export default function SparkAiPage() {
     return ids;
   }
 
+  async function openSourcePreview(source) {
+    try {
+      await openResourcePreview(source.id, source.page);
+    } catch (err) {
+      toast.error(err?.message || 'Unable to open source preview.');
+    }
+  }
+
   async function runStreamRequest({
     cleanPrompt,
     currentAttached,
     baseMessages,
-    preserveUserInput = false,
+    preserveComposer = false,
+    existingVersions = null,
+    activeVersionIndex = 0,
   }) {
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -128,6 +162,7 @@ export default function SparkAiPage() {
       role: 'user',
       text: cleanPrompt,
       attachedResources: currentAttached,
+      ...(existingVersions ? { versions: existingVersions, activeVersion: activeVersionIndex } : {}),
     };
 
     const assistantPlaceholder = {
@@ -135,12 +170,13 @@ export default function SparkAiPage() {
       role: 'assistant',
       text: '',
       attachedResources: [],
+      suggestions: [],
       streaming: true,
     };
 
     pinnedToBottomRef.current = true;
     setMessages([...baseMessages, userMsg, assistantPlaceholder]);
-    if (!preserveUserInput) {
+    if (!preserveComposer) {
       setPrompt('');
       setAttachedResources([]);
     }
@@ -172,6 +208,7 @@ export default function SparkAiPage() {
                     attachedResources: Array.isArray(evt?.attachedResources)
                       ? evt.attachedResources
                       : m.attachedResources,
+                    suggestions: Array.isArray(evt?.suggestions) ? evt.suggestions : [],
                   }
                 : m
             )
@@ -180,30 +217,40 @@ export default function SparkAiPage() {
         onError(message, retryable) {
           failed = true;
           setMessages((prev) =>
-            prev.filter((m) => !(m.id === assistantMsgId && !m.text.trim()))
-          );
-          setMessages((prev) =>
-            prev.map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m))
+            prev
+              .filter((m) => !(m.id === assistantMsgId && !m.text.trim()))
+              .map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m))
           );
           setErrorState({
             message,
             retryable,
-            retryPayload: { cleanPrompt, currentAttached, baseMessages },
+            retryPayload: {
+              cleanPrompt,
+              currentAttached,
+              baseMessages,
+              existingVersions,
+              activeVersionIndex,
+            },
           });
         },
       });
     } catch (err) {
       failed = true;
       setMessages((prev) =>
-        prev.filter((m) => !(m.id === assistantMsgId && !m.text.trim()))
-      );
-      setMessages((prev) =>
-        prev.map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m))
+        prev
+          .filter((m) => !(m.id === assistantMsgId && !m.text.trim()))
+          .map((m) => (m.id === assistantMsgId ? { ...m, streaming: false } : m))
       );
       setErrorState({
         message: err?.message || 'Unable to reach Spark AI right now. Please try again.',
         retryable: true,
-        retryPayload: { cleanPrompt, currentAttached, baseMessages },
+        retryPayload: {
+          cleanPrompt,
+          currentAttached,
+          baseMessages,
+          existingVersions,
+          activeVersionIndex,
+        },
       });
     } finally {
       if (abortControllerRef.current === controller) {
@@ -232,11 +279,12 @@ export default function SparkAiPage() {
 
     if (!cleanPrompt) return;
 
+    setEditingMsgId(null);
     await runStreamRequest({
       cleanPrompt,
       currentAttached,
       baseMessages: messages.filter((m) => !m.streaming),
-      preserveUserInput: Boolean(textOverride),
+      preserveComposer: Boolean(textOverride),
     });
   }
 
@@ -244,44 +292,165 @@ export default function SparkAiPage() {
     abortControllerRef.current?.abort();
   }
 
+  function startEditingMessage(msg) {
+    if (streaming) return;
+    setEditingMsgId(msg.id);
+    setEditText(msg.text || '');
+    setEditAttached([...(msg.attachedResources || [])]);
+  }
+
+  function cancelEditing() {
+    setEditingMsgId(null);
+    setEditText('');
+    setEditAttached([]);
+  }
+
+  async function handleSaveAndResend(idx) {
+    if (streaming) return;
+    const cleanEdited =
+      editText.trim() ||
+      (editAttached.length > 0
+        ? `Summarize and explain ${editAttached.map((r) => r.title).join(', ')}.`
+        : '');
+    if (!cleanEdited) return;
+
+    const targetMsg = messages[idx];
+    const baseMessages = messages.slice(0, idx).filter((m) => !m.streaming);
+    const currentTail = messages.slice(idx + 1).filter((m) => !m.streaming);
+
+    // Build / update branch version snapshots on this user message
+    const existingVersions = Array.isArray(targetMsg.versions)
+      ? [...targetMsg.versions]
+      : [
+          {
+            text: targetMsg.text,
+            attachedResources: targetMsg.attachedResources || [],
+            tail: currentTail,
+          },
+        ];
+
+    const currentVerIdx = targetMsg.activeVersion ?? 0;
+    if (existingVersions[currentVerIdx]) {
+      existingVersions[currentVerIdx] = {
+        ...existingVersions[currentVerIdx],
+        text: targetMsg.text,
+        attachedResources: targetMsg.attachedResources || [],
+        tail: currentTail,
+      };
+    }
+
+    const nextVersionIndex = existingVersions.length;
+    existingVersions.push({
+      text: cleanEdited,
+      attachedResources: [...editAttached],
+      tail: [],
+    });
+
+    setEditingMsgId(null);
+    await runStreamRequest({
+      cleanPrompt: cleanEdited,
+      currentAttached: [...editAttached],
+      baseMessages,
+      preserveComposer: true,
+      existingVersions,
+      activeVersionIndex: nextVersionIndex,
+    });
+  }
+
+  async function handleResendUserMessage(idx) {
+    if (streaming) return;
+    const targetMsg = messages[idx];
+    if (!targetMsg) return;
+    setEditingMsgId(null);
+    await runStreamRequest({
+      cleanPrompt: targetMsg.text,
+      currentAttached: targetMsg.attachedResources || [],
+      baseMessages: messages.slice(0, idx).filter((m) => !m.streaming),
+      preserveComposer: true,
+      existingVersions: targetMsg.versions || null,
+      activeVersionIndex: targetMsg.activeVersion ?? 0,
+    });
+  }
+
+  function handleSwitchVersion(idx, nextIndex) {
+    if (streaming) return;
+    const targetMsg = messages[idx];
+    const versions = targetMsg?.versions;
+    if (!versions || nextIndex < 0 || nextIndex >= versions.length) return;
+
+    const currentVerIdx = targetMsg.activeVersion ?? 0;
+    const updatedVersions = versions.map((v, i) =>
+      i === currentVerIdx
+        ? {
+            text: targetMsg.text,
+            attachedResources: targetMsg.attachedResources || [],
+            tail: messages.slice(idx + 1).filter((m) => !m.streaming),
+          }
+        : v
+    );
+
+    const chosen = updatedVersions[nextIndex];
+    const switchedUserMsg = {
+      ...targetMsg,
+      text: chosen.text,
+      attachedResources: chosen.attachedResources || [],
+      versions: updatedVersions,
+      activeVersion: nextIndex,
+    };
+
+    setEditingMsgId(null);
+    setErrorState(null);
+    setMessages([...messages.slice(0, idx), switchedUserMsg, ...(chosen.tail || [])]);
+  }
+
   async function handleRegenerate(assistantIdx) {
     if (streaming) return;
-    const precedingUserIdx = (() => {
-      for (let i = assistantIdx - 1; i >= 0; i -= 1) {
-        if (messages[i].role === 'user') return i;
+    let precedingUserIdx = -1;
+    for (let i = assistantIdx - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') {
+        precedingUserIdx = i;
+        break;
       }
-      return -1;
-    })();
+    }
     if (precedingUserIdx === -1) return;
 
     const targetUserMsg = messages[precedingUserIdx];
-    const baseMessages = messages.slice(0, precedingUserIdx).filter((m) => !m.streaming);
     await runStreamRequest({
       cleanPrompt: targetUserMsg.text,
       currentAttached: targetUserMsg.attachedResources || [],
-      baseMessages,
-      preserveUserInput: true,
+      baseMessages: messages.slice(0, precedingUserIdx).filter((m) => !m.streaming),
+      preserveComposer: true,
+      existingVersions: targetUserMsg.versions || null,
+      activeVersionIndex: targetUserMsg.activeVersion ?? 0,
     });
   }
 
   async function handleRetry() {
     if (!errorState?.retryPayload || streaming) return;
-    const { cleanPrompt, currentAttached, baseMessages } = errorState.retryPayload;
+    const {
+      cleanPrompt,
+      currentAttached,
+      baseMessages,
+      existingVersions,
+      activeVersionIndex,
+    } = errorState.retryPayload;
     await runStreamRequest({
       cleanPrompt,
       currentAttached,
       baseMessages,
-      preserveUserInput: true,
+      preserveComposer: true,
+      existingVersions,
+      activeVersionIndex,
     });
   }
 
-  async function handleCopyAnswer(msg) {
+  async function handleCopyText(id, text) {
     try {
-      await navigator.clipboard.writeText(msg.text || '');
-      setCopiedId(msg.id);
-      toast.success('Response copied to clipboard.');
+      await navigator.clipboard.writeText(text || '');
+      setCopiedId(id);
+      toast.success('Copied to clipboard.');
       window.setTimeout(() => {
-        setCopiedId((cur) => (cur === msg.id ? null : cur));
+        setCopiedId((cur) => (cur === id ? null : cur));
       }, 1800);
     } catch {
       toast.error('Could not copy to clipboard.');
@@ -293,6 +462,7 @@ export default function SparkAiPage() {
     setMessages([]);
     setAttachedResources([]);
     setPrompt('');
+    setEditingMsgId(null);
     setErrorState(null);
     setStreaming(false);
     try {
@@ -301,6 +471,13 @@ export default function SparkAiPage() {
       // Ignore storage error.
     }
   }
+
+  const latestAssistantIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant') return i;
+    }
+    return -1;
+  })();
 
   const canSend = !streaming && (prompt.trim().length > 0 || attachedResources.length > 0);
 
@@ -346,7 +523,7 @@ export default function SparkAiPage() {
             <div className="ai-welcome">
               <h1>What can Spark AI help you with?</h1>
               <p>
-                Type <code>/</code> in the prompt bar below to attach any uploaded PDF, slides, or notes, then ask for code, explanations, summaries, or practice questions.
+                Type <code>/</code> in the prompt bar below to attach any uploaded PDF, slides, or notes, then ask for code, clear explanations, formulas, or practice quizzes.
               </p>
 
               <div className="ai-starter-grid">
@@ -365,57 +542,219 @@ export default function SparkAiPage() {
             </div>
           ) : (
             <div className="ai-stream-inner">
-              {messages.map((m, idx) => (
-                <div key={m.id} className={`ai-row ${m.role}`}>
-                  {m.role === 'assistant' && (
-                    <div className="ai-avatar" aria-hidden="true">✦</div>
-                  )}
+              {messages.map((m, idx) => {
+                const isEditing = m.role === 'user' && editingMsgId === m.id;
+                const isLatestAssistant = idx === latestAssistantIdx;
+                const sources = m.attachedResources || [];
+                const suggestions =
+                  m.suggestions && m.suggestions.length > 0
+                    ? m.suggestions
+                    : defaultSuggestions(sources.length > 0);
+                const versionCount = m.versions?.length || 0;
+                const activeVer = m.activeVersion ?? 0;
 
-                  <div className="ai-msg-col">
-                    <div className="ai-msg-card">
-                      {m.role === 'user' ? (
-                        <div className="ai-user-text">{m.text}</div>
-                      ) : m.streaming && !m.text ? (
-                        <div className="ai-typing-dots" aria-label="Spark AI is typing">
-                          <span />
-                          <span />
-                          <span />
+                return (
+                  <div key={m.id} className={`ai-row ${m.role}`}>
+                    {m.role === 'assistant' && (
+                      <div className="ai-avatar" aria-hidden="true">✦</div>
+                    )}
+
+                    <div className="ai-msg-col">
+                      {isEditing ? (
+                        <div className="ai-user-edit-card">
+                          <ResourceSlashInput
+                            multiline
+                            autoGrow
+                            value={editText}
+                            onChange={setEditText}
+                            taggedResources={editAttached}
+                            onTagResource={(res) => setEditAttached((prev) => [...prev, res])}
+                            onUntagResource={(id) =>
+                              setEditAttached((prev) => prev.filter((r) => r.id !== id))
+                            }
+                            placeholder="Edit your message or type / to attach a resource..."
+                            disabled={streaming}
+                            ariaLabel="Edit message"
+                          />
+                          <div className="ai-user-edit-actions">
+                            <button
+                              type="button"
+                              className="dc-btn-secondary"
+                              onClick={cancelEditing}
+                              disabled={streaming}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="dc-btn-primary"
+                              onClick={() => handleSaveAndResend(idx)}
+                              disabled={streaming || (!editText.trim() && editAttached.length === 0)}
+                            >
+                              Save & resend
+                            </button>
+                          </div>
                         </div>
                       ) : (
-                        <AiMarkdown content={m.text} />
+                        <div className="ai-msg-card">
+                          {m.role === 'user' ? (
+                            <>
+                              <div className="ai-user-text">{m.text}</div>
+                              {sources.length > 0 && <TaggedResourcePills resources={sources} />}
+                            </>
+                          ) : m.streaming && !m.text ? (
+                            <div className="ai-typing-dots" aria-label="Spark AI is typing">
+                              <span />
+                              <span />
+                              <span />
+                            </div>
+                          ) : (
+                            <>
+                              <AiMarkdown
+                                content={m.text}
+                                sources={sources}
+                                onOpenSource={openSourcePreview}
+                              />
+
+                              {!m.streaming && sources.length > 0 && (
+                                <div className="ai-sources-row" aria-label="Sources">
+                                  <span className="ai-sources-label">Sources</span>
+                                  <div className="ai-sources-list">
+                                    {sources.map((src, sIdx) => (
+                                      <button
+                                        key={`${src.id}-${sIdx}`}
+                                        type="button"
+                                        className="ai-source-chip"
+                                        onClick={() => openSourcePreview(src)}
+                                        title={`Open ${src.title}${src.page ? ` (page ${src.page})` : ''}`}
+                                      >
+                                        <span className="ai-source-num">[{sIdx + 1}]</span>
+                                        <FileText size={13} aria-hidden="true" />
+                                        <span className="ai-source-title">{src.title}</span>
+                                        {src.page ? (
+                                          <span className="ai-source-page">p. {src.page}</span>
+                                        ) : null}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
 
-                      {m.attachedResources?.length > 0 && (
-                        <TaggedResourcePills resources={m.attachedResources} />
+                      {m.role === 'user' && !isEditing && (
+                        <div className="ai-user-meta-bar">
+                          {versionCount > 1 && (
+                            <div className="ai-version-nav" aria-label="Message versions">
+                              <button
+                                type="button"
+                                className="ai-version-btn"
+                                onClick={() => handleSwitchVersion(idx, activeVer - 1)}
+                                disabled={streaming || activeVer <= 0}
+                                aria-label="Previous version"
+                              >
+                                <ChevronLeft size={14} />
+                              </button>
+                              <span>
+                                {activeVer + 1} / {versionCount}
+                              </span>
+                              <button
+                                type="button"
+                                className="ai-version-btn"
+                                onClick={() => handleSwitchVersion(idx, activeVer + 1)}
+                                disabled={streaming || activeVer >= versionCount - 1}
+                                aria-label="Next version"
+                              >
+                                <ChevronRight size={14} />
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="ai-user-actions">
+                            <button
+                              type="button"
+                              className="ai-msg-action-btn"
+                              onClick={() => handleCopyText(m.id, m.text)}
+                              title="Copy message"
+                              aria-label="Copy message"
+                            >
+                              {copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}
+                              <span>{copiedId === m.id ? 'Copied' : 'Copy'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="ai-msg-action-btn"
+                              onClick={() => startEditingMessage(m)}
+                              disabled={streaming}
+                              title="Edit message"
+                              aria-label="Edit message"
+                            >
+                              <Pencil size={14} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="ai-msg-action-btn"
+                              onClick={() => handleResendUserMessage(idx)}
+                              disabled={streaming}
+                              title="Resend message"
+                              aria-label="Resend message"
+                            >
+                              <RefreshCw size={14} />
+                              <span>Resend</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {m.role === 'assistant' && !m.streaming && m.text && (
+                        <>
+                          <div className="ai-msg-actions">
+                            <button
+                              type="button"
+                              className="ai-msg-action-btn"
+                              onClick={() => handleCopyText(m.id, m.text)}
+                              title="Copy answer"
+                            >
+                              {copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}
+                              <span>{copiedId === m.id ? 'Copied' : 'Copy'}</span>
+                            </button>
+                            {isLatestAssistant && (
+                              <button
+                                type="button"
+                                className="ai-msg-action-btn"
+                                onClick={() => handleRegenerate(idx)}
+                                disabled={streaming}
+                                title="Regenerate response"
+                              >
+                                <RotateCcw size={14} />
+                                <span>Regenerate</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {isLatestAssistant && !streaming && suggestions.length > 0 && (
+                            <div className="ai-suggestions-row" aria-label="Suggested follow-ups">
+                              {suggestions.slice(0, 3).map((chipText) => (
+                                <button
+                                  key={chipText}
+                                  type="button"
+                                  className="ai-suggestion-chip"
+                                  onClick={() => submitPrompt(chipText)}
+                                >
+                                  {chipText}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
-
-                    {m.role === 'assistant' && !m.streaming && m.text && (
-                      <div className="ai-msg-actions">
-                        <button
-                          type="button"
-                          className="ai-msg-action-btn"
-                          onClick={() => handleCopyAnswer(m)}
-                          title="Copy answer"
-                        >
-                          {copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}
-                          <span>{copiedId === m.id ? 'Copied' : 'Copy'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="ai-msg-action-btn"
-                          onClick={() => handleRegenerate(idx)}
-                          disabled={streaming}
-                          title="Regenerate response"
-                        >
-                          <RotateCcw size={14} />
-                          <span>Regenerate</span>
-                        </button>
-                      </div>
-                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
