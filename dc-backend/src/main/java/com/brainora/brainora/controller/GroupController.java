@@ -72,6 +72,22 @@ public class GroupController {
         return groupService.getGroupDetail(authentication.getName(), id);
     }
 
+    @DeleteMapping("/{id}")
+    public void deleteGroup(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        groupService.deleteGroup(authentication.getName(), id);
+    }
+
+    @PostMapping("/{id}/leave")
+    public void leaveGroup(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        groupService.leaveGroup(authentication.getName(), id);
+    }
+
     @PostMapping("/join/{inviteCode}")
     public GroupService.GroupDetail joinByInviteCode(
             @PathVariable String inviteCode,
@@ -124,6 +140,14 @@ public class GroupController {
             Authentication authentication
     ) {
         return groupService.addTodoItem(authentication.getName(), taskId, request.label());
+    }
+
+    @DeleteMapping("/todos/{itemId}")
+    public void deleteTodo(
+            @PathVariable Long itemId,
+            Authentication authentication
+    ) {
+        groupService.deleteTodoItem(authentication.getName(), itemId);
     }
 
     @PostMapping("/tasks/{taskId}/complete")

@@ -9,12 +9,16 @@ import {
   getGroupDetail,
   joinGroupByCode,
   addGroupMembers,
+  deleteGroup,
+  leaveGroup,
   createGroupTask,
   toggleTodoItem,
   addTodoItem,
+  deleteTodoItem,
   toggleTaskCompletion,
   deleteGroupTask,
 } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import '../styles/NewModules.css';
@@ -34,6 +38,7 @@ function formatDue(value) {
 export default function GroupsPage() {
   const { inviteCode: routeInviteCode } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [groups, setGroups] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
@@ -152,11 +157,14 @@ export default function GroupsPage() {
       setNewMemberIds([]);
       setShowCreate(false);
       setStatusMsg(`Created group "${created.name}".`);
+      toast.success(`Group "${created.name}" created.`);
       await loadListAndUsers();
       setSelectedGroupId(created.id);
       setDetail(created);
     } catch (err) {
-      setError(err.message || 'Could not create group.');
+      const msg = err.message || 'Could not create group.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -169,11 +177,14 @@ export default function GroupsPage() {
       const joined = await joinGroupByCode(code);
       setJoinCodeInput('');
       setStatusMsg(`Joined "${joined.name}"!`);
+      toast.success(`Joined "${joined.name}".`);
       await loadListAndUsers();
       setSelectedGroupId(joined.id);
       setDetail(joined);
     } catch (err) {
-      setError(err.message || 'Could not join group with that code.');
+      const msg = err.message || 'Could not join group with that code.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -185,9 +196,48 @@ export default function GroupsPage() {
       setDetail(updated);
       setExtraMemberIds([]);
       setShowAddMembers(false);
+      toast.success('Members added and notified.');
       await loadListAndUsers();
     } catch (err) {
-      setError(err.message || 'Could not add members.');
+      const msg = err.message || 'Could not add members.';
+      setError(msg);
+      toast.error(msg);
+    }
+  }
+
+  async function handleDeleteGroup(groupId, groupName) {
+    if (!window.confirm(`Delete group "${groupName}"? This removes all members, tasks, and to-do lists permanently.`)) {
+      return;
+    }
+    try {
+      setError('');
+      await deleteGroup(groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setDetail(null);
+      setSelectedGroupId(null);
+      await loadListAndUsers();
+      toast.success(`Deleted group "${groupName}".`);
+    } catch (err) {
+      const msg = err.message || 'Unable to delete group.';
+      setError(msg);
+      toast.error(msg);
+    }
+  }
+
+  async function handleLeaveGroup(groupId, groupName) {
+    if (!window.confirm(`Leave group "${groupName}"?`)) return;
+    try {
+      setError('');
+      await leaveGroup(groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setDetail(null);
+      setSelectedGroupId(null);
+      await loadListAndUsers();
+      toast.success(`Left "${groupName}".`);
+    } catch (err) {
+      const msg = err.message || 'Unable to leave group.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -220,9 +270,12 @@ export default function GroupsPage() {
       setTaskAssignees([]);
       setTaskTaggedResources([]);
       setTodoDraftItems(['']);
+      toast.success(`${taskType === 'ASSIGNMENT' ? 'Assignment' : 'To-Do List'} posted.`);
       await loadListAndUsers();
     } catch (err) {
-      setError(err.message || 'Could not post task.');
+      const msg = err.message || 'Could not post task.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -231,7 +284,9 @@ export default function GroupsPage() {
       await toggleTodoItem(itemId);
       await loadDetail(detail.id);
     } catch (err) {
-      setError(err.message || 'Could not update item.');
+      const msg = err.message || 'Could not update item.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -242,8 +297,24 @@ export default function GroupsPage() {
       await addTodoItem(taskId, label);
       setInlineTodoText((prev) => ({ ...prev, [taskId]: '' }));
       await loadDetail(detail.id);
+      toast.success('Checklist item added.');
     } catch (err) {
-      setError(err.message || 'Could not add checklist item.');
+      const msg = err.message || 'Could not add checklist item.';
+      setError(msg);
+      toast.error(msg);
+    }
+  }
+
+  async function handleDeleteTodoItem(itemId) {
+    if (!window.confirm('Delete this checklist item?')) return;
+    try {
+      await deleteTodoItem(itemId);
+      await loadDetail(detail.id);
+      toast.success('Checklist item deleted.');
+    } catch (err) {
+      const msg = err.message || 'Could not delete checklist item.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -252,7 +323,9 @@ export default function GroupsPage() {
       await toggleTaskCompletion(taskId);
       await loadDetail(detail.id);
     } catch (err) {
-      setError(err.message || 'Could not update completion.');
+      const msg = err.message || 'Could not update completion.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -262,8 +335,11 @@ export default function GroupsPage() {
       await deleteGroupTask(taskId);
       await loadDetail(detail.id);
       await loadListAndUsers();
+      toast.success('Task deleted.');
     } catch (err) {
-      setError(err.message || 'Could not delete task.');
+      const msg = err.message || 'Could not delete task.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
@@ -271,6 +347,7 @@ export default function GroupsPage() {
     if (!joinUrl) return;
     navigator.clipboard?.writeText(joinUrl);
     setStatusMsg('Join link copied to clipboard.');
+    toast.info('Join link copied to clipboard.');
   }
 
   return (
@@ -295,7 +372,13 @@ export default function GroupsPage() {
       {statusMsg && (
         <div
           className="dc-card"
-          style={{ padding: '10px 14px', marginBottom: 14, background: '#f5f5f5', borderColor: '#111111' }}
+          style={{
+            padding: '10px 14px',
+            marginBottom: 14,
+            background: 'var(--accent-soft)',
+            borderColor: 'var(--accent-border)',
+            color: 'var(--accent)',
+          }}
         >
           {statusMsg}
         </div>
@@ -355,12 +438,12 @@ export default function GroupsPage() {
             <button type="submit" className="dc-btn-secondary">Join</button>
           </form>
 
-          <strong style={{ display: 'block', fontSize: 12, color: '#536675', marginBottom: 8 }}>
+          <strong style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
             MY GROUPS ({groups.length})
           </strong>
 
           {loading ? (
-            <p style={{ fontSize: 13, color: '#536675' }}>Loading groups...</p>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading groups...</p>
           ) : groups.length ? (
             groups.map((g) => (
               <button
@@ -374,7 +457,7 @@ export default function GroupsPage() {
               </button>
             ))
           ) : (
-            <p style={{ fontSize: 13, color: '#536675' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
               No groups yet. Create one or join with a code/QR.
             </p>
           )}
@@ -383,22 +466,41 @@ export default function GroupsPage() {
         <section className="dc-card group-detail-card">
           {detail ? (
             <>
-              <div className="dc-page-head" style={{ marginBottom: 10 }}>
+              <div className="dc-page-head" style={{ marginBottom: 12 }}>
                 <div>
                   <h2 style={{ margin: 0 }}>{detail.name}</h2>
                   {detail.description && (
-                    <p style={{ margin: '4px 0 0', color: '#536675', fontSize: 14 }}>
+                    <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 14 }}>
                       {detail.description}
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="dc-btn-secondary"
-                  onClick={() => setShowAddMembers((v) => !v)}
-                >
-                  {showAddMembers ? 'Hide Members Picker' : '+ Add Users'}
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="dc-btn-secondary"
+                    onClick={() => setShowAddMembers((v) => !v)}
+                  >
+                    {showAddMembers ? 'Hide Members Picker' : '+ Add Users'}
+                  </button>
+                  {detail.owner ? (
+                    <button
+                      type="button"
+                      className="dc-btn-danger"
+                      onClick={() => handleDeleteGroup(detail.id, detail.name)}
+                    >
+                      Delete Group
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="dc-btn-secondary"
+                      onClick={() => handleLeaveGroup(detail.id, detail.name)}
+                    >
+                      Leave Group
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="group-invite-box">
@@ -418,7 +520,7 @@ export default function GroupsPage() {
                       Copy Link
                     </button>
                   </div>
-                  <div style={{ marginTop: 10, fontSize: 12.5, color: '#536675' }}>
+                  <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
                     Members ({detail.members?.length || 0}):{' '}
                     {(detail.members || []).map((m) => m.name).join(', ')}
                   </div>
@@ -455,7 +557,7 @@ export default function GroupsPage() {
                       </button>
                     </>
                   ) : (
-                    <p style={{ fontSize: 13, color: '#536675' }}>All registered users are already members.</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>All registered users are already members.</p>
                   )}
                 </form>
               )}
@@ -465,9 +567,9 @@ export default function GroupsPage() {
                 onSubmit={handleCreateTask}
                 style={{
                   padding: 16,
-                  borderRadius: 15,
-                  border: '1px solid #dce2f5',
-                  background: '#fafbff',
+                  borderRadius: 14,
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface-muted)',
                   marginBottom: 20,
                   display: 'grid',
                   gap: 10,
@@ -574,7 +676,7 @@ export default function GroupsPage() {
                 )}
 
                 <div>
-                  <small style={{ display: 'block', color: '#536675', marginBottom: 6 }}>
+                  <small style={{ display: 'block', color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Assign to specific members (leave unchecked for everyone):
                   </small>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -624,8 +726,8 @@ export default function GroupsPage() {
                           </strong>
                         </div>
 
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <small style={{ color: '#536675' }}>Due: {formatDue(task.dueAt)}</small>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <small style={{ color: 'var(--text-muted)' }}>Due: {formatDue(task.dueAt)}</small>
                           {task.canDelete && (
                             <button
                               type="button"
@@ -638,7 +740,7 @@ export default function GroupsPage() {
                         </div>
                       </div>
 
-                      <div style={{ fontSize: 12.5, color: '#536675', marginTop: 4 }}>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
                         Posted by {task.createdByName}
                         {task.assignees?.length > 0 &&
                           ` · Assigned to: ${task.assignees.map((a) => a.name).join(', ')}`}
@@ -654,13 +756,13 @@ export default function GroupsPage() {
 
                       {task.taskType === 'TODO_LIST' ? (
                         <div style={{ marginTop: 10 }}>
-                          <small style={{ color: '#536675', fontWeight: 650 }}>
+                          <small style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
                             Progress: {doneTodos} / {totalTodos} completed
                           </small>
                           <ul className="todo-checklist">
                             {(task.todoItems || []).map((item) => (
                               <li key={item.id} className={item.completed ? 'done' : ''}>
-                                <label>
+                                <label style={{ flex: 1 }}>
                                   <input
                                     type="checkbox"
                                     checked={item.completed}
@@ -668,10 +770,27 @@ export default function GroupsPage() {
                                   />
                                   <span>{item.label}</span>
                                 </label>
+                                {item.canDelete && (
+                                  <button
+                                    type="button"
+                                    className="dc-icon-close"
+                                    aria-label={`Delete ${item.label}`}
+                                    title="Delete item"
+                                    onClick={() => handleDeleteTodoItem(item.id)}
+                                  >
+                                    <X size={14} strokeWidth={2.2} />
+                                  </button>
+                                )}
                               </li>
                             ))}
                           </ul>
-                          <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleAddInlineTodo(task.id);
+                            }}
+                            style={{ display: 'flex', gap: 6, marginTop: 10 }}
+                          >
                             <input
                               className="dc-input"
                               placeholder="Add another checklist item..."
@@ -683,18 +802,14 @@ export default function GroupsPage() {
                                 }))
                               }
                             />
-                            <button
-                              type="button"
-                              className="dc-btn-secondary"
-                              onClick={() => handleAddInlineTodo(task.id)}
-                            >
+                            <button type="submit" className="dc-btn-secondary">
                               Add
                             </button>
-                          </div>
+                          </form>
                         </div>
                       ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-                          <small style={{ color: '#536675' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                          <small style={{ color: 'var(--text-secondary)' }}>
                             {task.completedCount} / {task.totalMembers} members completed
                           </small>
                           <button
@@ -710,7 +825,7 @@ export default function GroupsPage() {
                   );
                 })
               ) : (
-                <p style={{ color: '#536675', fontSize: 14 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
                   No tasks posted yet. Any member can assign a task or create a to-do list above.
                 </p>
               )}

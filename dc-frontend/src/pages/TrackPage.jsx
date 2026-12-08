@@ -12,15 +12,24 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useResources } from "../context/ResourceContext";
+import { useTheme } from "../context/ThemeContext";
 import "../styles/LearnPage.css";
 import "../styles/TrackPage.css";
 
-const FORMAT_STYLES = {
-  pdf: { label: "PDF", color: "#111111" },
-  doc: { label: "Word Docs", color: "#404040" },
-  ppt: { label: "Slides", color: "#737373" },
-  mp4: { label: "Videos", color: "#a3a3a3" },
-  other: { label: "Other", color: "#d4d4d4" },
+const LIGHT_FORMAT_STYLES = {
+  pdf: { label: "PDF", color: "#0f172a" },
+  doc: { label: "Word Docs", color: "#2563eb" },
+  ppt: { label: "Slides", color: "#64748b" },
+  mp4: { label: "Videos", color: "#0ea5e9" },
+  other: { label: "Other", color: "#cbd5e1" },
+};
+
+const DARK_FORMAT_STYLES = {
+  pdf: { label: "PDF", color: "#f8fafc" },
+  doc: { label: "Word Docs", color: "#60a5fa" },
+  ppt: { label: "Slides", color: "#94a3b8" },
+  mp4: { label: "Videos", color: "#38bdf8" },
+  other: { label: "Other", color: "#475569" },
 };
 
 function formatKey(filename) {
@@ -43,6 +52,9 @@ const WEEKS = 6;
 
 export default function TrackPage() {
   const { myUploads = [], resources = [], loading, error } = useResources();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const formatStyles = isDark ? DARK_FORMAT_STYLES : LIGHT_FORMAT_STYLES;
 
   const totalSizeMb = useMemo(() => {
     const bytes = myUploads.reduce((sum, item) => sum + (Number(item.fileSize) || 0), 0);
@@ -58,11 +70,11 @@ export default function TrackPage() {
     });
 
     return [...counts.entries()].map(([key, value]) => ({
-      name: FORMAT_STYLES[key]?.label || key,
+      name: formatStyles[key]?.label || key,
       value,
-      color: FORMAT_STYLES[key]?.color || FORMAT_STYLES.other.color,
+      color: formatStyles[key]?.color || formatStyles.other.color,
     }));
-  }, [myUploads]);
+  }, [myUploads, formatStyles]);
 
   const weekly = useMemo(() => {
     const thisWeek = startOfWeek(new Date());
@@ -167,7 +179,14 @@ export default function TrackPage() {
                         <Cell key={entry.name} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#172033" : "#ffffff",
+                        borderColor: isDark ? "#273244" : "#e2e8f0",
+                        borderRadius: "10px",
+                        color: isDark ? "#f8fafc" : "#0f172a",
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
 
@@ -216,26 +235,33 @@ export default function TrackPage() {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#e5e8f4"
+                    stroke={isDark ? "#273244" : "#e2e8f0"}
                   />
                   <XAxis
                     dataKey="label"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#78818c", fontSize: 11 }}
+                    tick={{ fill: isDark ? "#94a3b8" : "#64748b", fontSize: 11 }}
                   />
                   <YAxis
                     allowDecimals={false}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#78818c", fontSize: 11 }}
+                    tick={{ fill: isDark ? "#94a3b8" : "#64748b", fontSize: 11 }}
                   />
-                  <Tooltip />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDark ? "#172033" : "#ffffff",
+                      borderColor: isDark ? "#273244" : "#e2e8f0",
+                      borderRadius: "10px",
+                      color: isDark ? "#f8fafc" : "#0f172a",
+                    }}
+                  />
                   <Bar
                     dataKey="uploads"
                     name="Uploads"
-                    fill="#111111"
-                    radius={[5, 5, 0, 0]}
+                    fill={isDark ? "#60a5fa" : "#2563eb"}
+                    radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>

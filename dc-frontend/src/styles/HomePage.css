@@ -1,280 +1,110 @@
-/* Home page content: the welcome banner and the three quick-access cards.
-   Sizes use clamp(min, scales-with-screen, max) so they match the design on a wide screen
-   and shrink smoothly on a laptop. */
-
 .home-stack {
   display: flex;
   flex-direction: column;
   gap: 24px;
   max-width: 1200px;
   margin: 0 auto;
-  padding-top: 12px;
-}
-
-.welcome {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 25px;
-  position: relative;
 }
 
 .welcome.welcome-clean {
   display: block;
-  padding: clamp(28px, 3.4vw, 46px) clamp(24px, 3.6vw, 48px);
-  border: 1.5px solid rgba(37, 99, 235, 0.36);
-  border-radius: 26px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08), 0 14px 36px rgba(15, 23, 42, 0.07);
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
 }
 
-.welcome-copy { padding: 0; }
-.eyebrow {
-  margin: 0 0 clamp(8px, .8vw, 14px);
-  font-size: clamp(26px, 2.34vw, 44px);
-  font-weight: 400;
-  color: #000000;
+.welcome-copy {
+  padding: 0;
 }
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .welcome h1 {
   margin: 0;
-  font-size: clamp(40px, 4.0vw, 80px);
-  line-height: 1.02;
-  letter-spacing: -2.5px;
-  color: #111111;
-  font-weight: 900;
-  font-style: italic;
+  font-size: clamp(28px, 3.6vw, 46px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  font-weight: 800;
+  font-style: normal;
   overflow-wrap: break-word;
-  
 }
 
 .welcome-subtitle {
-  margin: clamp(12px, 1vw, 18px) 0 0;
-  font-size: clamp(18px, 1.54vw, 29px);
-  color: #525252;
-}
-.hero-stage {
-  position: relative;
-  width: clamp(340px, calc(80vw - 534px), 971px);   /* 971px = the picture's real size, reached on wide screens */
-  margin-bottom: -14px;                              /* lets the picture's soft base tuck under the cards */
-}
-.hero-art { display: block; width: 100%; height: auto; }
-
-/* ---------- the rolling "Recile" logo on the monitor screen ----------
-   left/top/width/height are percentages of the picture, so it stays on the screen at any size.
-   The whole logo is one tall strip (the logo repeated a few times) that slides up like a counter. */
-.rolling-logo {
-  position: absolute;
-  left: 46.19%;
-  top: 37.66%;
-  width: 16.07%;
-  height: 8.17%;
-  overflow: hidden;                         /* only one logo-sized window of the strip is visible */
-  pointer-events: none;
-}
-.reel-strip {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  will-change: transform;
-  animation: logo-roll 2.6s infinite;       /* 3.6s total = 2s standing still + 1.6s rolling */
-}
-.reel-glyph {
-  display: block;
-  width: 100%;
-  object-fit: contain;
-  user-select: none;
-}
-@keyframes logo-roll {
-  /* 0% to 55%: the logo stays put (2 seconds) */
-  0%, 55% {
-    transform: translateY(0);
-    filter: blur(0px);
-    animation-timing-function: cubic-bezier(.65, .01, .3, 1);   /* slow start, fast middle, soft landing */
-  }
-  /* 55% to 100%: the strip slides up past the repeated logos and lands on the last copy,
-     which looks exactly like the first one, so the loop restarts without a jump */
-  78%  { filter: blur(1px); }
-  100% { transform: translateY(var(--end)); filter: blur(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reel-strip { animation: none; }          /* people who turn off animations in their system see a still logo */
+  margin: 10px 0 0;
+  font-size: clamp(15px, 1.3vw, 18px);
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
 
 .quick-panel {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 30px);
-  padding: clamp(12px, 1.2vw, 23px);
-  border: 1px solid #e5e5e5;
-  border-radius: clamp(22px, 1.8vw, 34px);
-  background: rgba(255,255,255,.5);
-  box-shadow: 0 8px 22px rgba(0, 0, 0,.05);
-  position: relative;
-  margin-top: -2px;
+  gap: 18px;
 }
+
 .quick-card {
-  min-height: clamp(104px, 8.7vw, 163px);
+  min-height: 112px;
   display: flex;
   align-items: center;
-  gap: clamp(14px, 1.45vw, 27px);
-  padding: 0 clamp(14px, 1.4vw, 26px);
-  border: 1px solid #e5e5e5;
-  border-radius: clamp(20px, 1.6vw, 30px);
-  background: rgba(255,255,255,.92);
-  color: inherit;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
   text-decoration: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
-  transition: transform .18s, box-shadow .18s, border-color .18s;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
+
 .quick-card:hover {
-  transform: translateY(-3px);
-  border-color: #2b2b2b;
-  box-shadow: 0 10px 22px rgba(0, 0, 0,.12);
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
+
 .quick-icon {
-  width: clamp(62px, 4.9vw, 92px);
-  height: clamp(62px, 4.9vw, 92px);
-  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
   display: grid;
   place-items: center;
-  border-radius: clamp(22px, 1.7vw, 32px);
-  background: #f3f3f3;
-  color: #111111;
-}
-.quick-icon svg { width: 65%; height: 65%; }
-.quick-card h2 { margin: 0 0 8px; font-size: clamp(18px, 1.33vw, 25px); font-weight: 700; color: #111111; }
-.quick-card p { margin: 0; font-size: clamp(14px, 1.06vw, 20px); line-height: 1.4; color: #525252; }
-
-/* ---------- smaller screens ---------- */
-@media (max-width: 1100px) {
-  .welcome-copy { padding-left: 5px; }
-  .quick-panel { gap: 13px; padding: 14px; }
-  .quick-card { gap: 12px; padding: 0 13px; }
-}
-@media (max-width: 760px) {
-  .welcome { grid-template-columns: 1fr; gap: 0; text-align: center; padding: 10px 0 30px; }
-  .welcome-copy { padding: 0; }
-  .eyebrow { font-size: 25px; }
-  .welcome h1 { font-size: 58px; }
-  .welcome-subtitle { font-size: 18px; margin-top: 12px; }
-  .hero-stage { width: min(100%, 460px); margin: 14px auto 0; }
-  .quick-panel { grid-template-columns: 1fr; gap: 12px; padding: 12px; border-radius: 22px; }
-  .quick-card { min-height: 100px; border-radius: 19px; padding: 0 17px; }
-  .quick-icon { width: 60px; height: 60px; }
-  .quick-card h2 { font-size: 18px; }
-  .quick-card p { font-size: 14px; }
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-/* ---- Notification number on the "Stay Updated" card ---- */
-.quick-card { position: relative; }
-
-.quick-badge {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #111111;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* ---- Latest notifications on the dashboard ---- */
-.home-notes {
-  margin: 26px 0 0;
-  padding: 22px 26px;
-  border: 1px solid #e5e5e5;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.home-notes-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.home-notes-head h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: #111111;
-  font-size: 20px;
-}
-
-.home-notes-count {
-  min-width: 26px;
+.quick-icon svg {
+  width: 26px;
   height: 26px;
-  padding: 0 8px;
-  box-sizing: border-box;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #111111;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
 }
 
-.home-notes-head a {
-  color: #111111;
+.quick-card h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.quick-card p {
+  margin: 0;
   font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
-.home-notes-head a:hover { text-decoration: underline; }
-
-.home-notes ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-notes li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 8px;
-  border-radius: 10px;
-}
-
-.home-notes li.unread { background: #f7f7f7; }
-
-.home-notes-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin-top: 7px;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.home-notes li.unread .home-notes-dot { background: #111111; }
-
-.home-notes li p {
-  margin: 0;
-  color: #111111;
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.home-notes-empty {
-  margin: 0;
-  color: #525252;
-  font-size: 15px;
+@media (max-width: 960px) {
+  .quick-panel {
+    grid-template-columns: 1fr;
+  }
 }

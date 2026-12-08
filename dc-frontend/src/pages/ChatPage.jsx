@@ -12,6 +12,7 @@ import {
   verifyChatLock,
   removeChatLock,
 } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import '../styles/NewModules.css';
@@ -50,6 +51,7 @@ function formatTime(value) {
 }
 
 export default function ChatPage() {
+  const toast = useToast();
   const [users, setUsers] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [search, setSearch] = useState('');
@@ -213,8 +215,11 @@ export default function ChatPage() {
       setError('');
       await deleteChatMessage(msgId);
       await Promise.all([loadThread(selectedPeer.id), loadSidebar()]);
+      toast.success('Message deleted.');
     } catch (err) {
-      setError(err.message || 'Could not delete message.');
+      const msg = err.message || 'Could not delete message.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 

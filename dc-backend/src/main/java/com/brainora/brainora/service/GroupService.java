@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +42,7 @@ public class GroupService {
     public record MemberView(Long id, String name, String email, String campus, LocalDateTime joinedAt) {
     }
 
-    public record TodoItemView(Long id, String label, boolean completed, int sortOrder) {
+    public record TodoItemView(Long id, String label, boolean completed, int sortOrder, boolean canDelete) {
     }
 
     public record TaggedResourceView(Long id, String title, String originalFilename) {
@@ -74,6 +75,7 @@ public class GroupService {
             String description,
             String inviteCode,
             String createdByName,
+            boolean owner,
             int memberCount,
             int taskCount,
             LocalDateTime createdAt
@@ -87,6 +89,7 @@ public class GroupService {
             String inviteCode,
             Long createdById,
             String createdByName,
+            boolean owner,
             LocalDateTime createdAt,
             List<MemberView> members,
             List<TaskView> tasks
@@ -176,6 +179,7 @@ public class GroupService {
                             g.getDescription(),
                             g.getInviteCode(),
                             creator == null ? "User" : creator.getName(),
+                            g.getCreatedById().equals(me.getId()),
                             members,
                             tasks,
                             g.getCreatedAt()
@@ -201,17 +205,28 @@ public class GroupService {
 
         addMemberIfMissing(saved.getId(), creator.getId());
         if (memberIds != null) {
-            for (Long uid : memberIds.stream().filter(Objects::nonNull).distinct().toList()) {
-                if (userRepository.existsById(uid)) {
-                    boolean added = addMemberIfMissing(saved.getId(), uid);
-                    if (added && !uid.equals(creator.getId())) {
-                        notificationService.notifyUser(
-                                uid,
-                                "GROUP_INVITE",
-                                creator.getName() + " added you to group \"" + saved.getName() + "\".",
-                                null
-                        );
-                    }
+            List<Long> cleanIds = memberIds.stream()
+                    .filter(Objects::nonNull)
+                    .filter(uid -> !uid.equals(creator.getId()))
+                    .distinct()
+                    .toList();
+            Map<Long, User> invitedUsers = userRepository.findAllById(cleanIds).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+
+            for (Long uid : cleanIds) {
+                User target = invitedUsers.get(uid);
+                if (target != null && addMemberIfMissing(saved.getId(), uid)) {
+                    String msg = creator.getName() + " added you to group \"" + saved.getName() + "\".";
+                    notificationService.notifyUserWithEmail(
+                            target,
+                            "GROUP_INVITE",
+                            msg,
+                            null,
+                            "Added to group: " + saved.getName(),
+                            "You were added to a group",
+                            "Open Groups",
+                            "/groups"
+                    );
                 }
             }
         }
@@ -237,7 +252,22 @@ public class GroupService {
         StudyGroup group = groupRepository.findByInviteCodeIgnoreCase(code)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid group invite code"));
 
-        addMemberIfMissing(group.getId(), me.getId());
+        boolean joined = addMemberIfMissing(group.getId(), me.getId());
+        if (joined && !group.getCreatedById().equals(me.getId())) {
+            userRepository.findById(group.getCreatedById()).ifPresent(owner -> {
+                String msg = me.getName() + " joined your group \"" + group.getName() + "\" via invite link.";
+                notificationService.notifyUserWithEmail(
+                        owner,
+                        "GROUP_INVITE",
+                        msg,
+                        null,
+                        "New member joined " + group.getName(),
+                        "New Group Member",
+                        "View Group",
+                        "/groups"
+                );
+            });
+        }
         return getGroupDetail(email, group.getId());
     }
 
@@ -248,21 +278,94 @@ public class GroupService {
         requireMembership(groupId, me.getId());
 
         if (userIds != null) {
-            for (Long uid : userIds.stream().filter(Objects::nonNull).distinct().toList()) {
-                if (userRepository.existsById(uid)) {
-                    boolean added = addMemberIfMissing(groupId, uid);
-                    if (added && !uid.equals(me.getId())) {
-                        notificationService.notifyUser(
-                                uid,
-                                "GROUP_INVITE",
-                                me.getName() + " added you to group \"" + group.getName() + "\".",
-                                null
-                        );
-                    }
+            List<Long> cleanIds = userIds.stream()
+                    .filter(Objects::nonNull)
+                    .filter(uid -> !uid.equals(me.getId()))
+                    .distinct()
+                    .toList();
+            Map<Long, User> invitedUsers = userRepository.findAllById(cleanIds).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+
+            for (Long uid : cleanIds) {
+                User target = invitedUsers.get(uid);
+                if (target != null && addMemberIfMissing(groupId, uid)) {
+                    String msg = me.getName() + " added you to group \"" + group.getName() + "\".";
+                    notificationService.notifyUserWithEmail(
+                            target,
+                            "GROUP_INVITE",
+                            msg,
+                            null,
+                            "Added to group: " + group.getName(),
+                            "You were added to a group",
+                            "Open Groups",
+                            "/groups"
+                    );
                 }
             }
         }
         return getGroupDetail(email, groupId);
+    }
+
+    @Transactional
+    public void leaveGroup(String email, Long groupId) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+
+        if (group.getCreatedById().equals(me.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Group owners cannot leave their own group. Delete the group instead."
+            );
+        }
+
+        memberRepository.deleteByGroupIdAndUserId(groupId, me.getId());
+    }
+
+    @Transactional
+    public void deleteGroup(String email, Long groupId) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+
+        if (!group.getCreatedById().equals(me.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the group creator can delete this group."
+            );
+        }
+
+        List<GroupMember> members = memberRepository.findByGroupId(groupId);
+        Set<Long> notifyUserIds = members.stream()
+                .map(GroupMember::getUserId)
+                .filter(uid -> !uid.equals(me.getId()))
+                .collect(Collectors.toSet());
+        Map<Long, User> users = notifyUserIds.isEmpty()
+                ? Map.of()
+                : userRepository.findAllById(notifyUserIds).stream()
+                        .collect(Collectors.toMap(User::getId, u -> u));
+
+        List<GroupTask> tasks = taskRepository.findByGroupIdOrderByCreatedAtDesc(groupId);
+        for (GroupTask t : tasks) {
+            todoRepository.deleteByTaskId(t.getId());
+            submissionRepository.deleteByTaskId(t.getId());
+        }
+        taskRepository.deleteByGroupId(groupId);
+        memberRepository.deleteByGroupId(groupId);
+        groupRepository.delete(group);
+
+        for (User recipient : users.values()) {
+            String msg = me.getName() + " deleted the group \"" + group.getName() + "\".";
+            notificationService.notifyUserWithEmail(
+                    recipient,
+                    "GROUP_TASK",
+                    msg,
+                    null,
+                    "Group deleted: " + group.getName(),
+                    "Group Deleted",
+                    "View Groups",
+                    "/groups"
+            );
+        }
     }
 
     @Transactional(readOnly = true)
@@ -311,9 +414,12 @@ public class GroupService {
 
         List<TaskView> taskViews = tasks.stream().map(task -> {
             User author = allCreators.get(task.getCreatedById());
+            boolean canDelete = task.getCreatedById().equals(me.getId())
+                    || group.getCreatedById().equals(me.getId());
+
             List<TodoItemView> todoViews = todosByTask.getOrDefault(task.getId(), List.of())
                     .stream()
-                    .map(t -> new TodoItemView(t.getId(), t.getLabel(), t.isCompleted(), t.getSortOrder()))
+                    .map(t -> new TodoItemView(t.getId(), t.getLabel(), t.isCompleted(), t.getSortOrder(), canDelete))
                     .toList();
 
             List<GroupTaskSubmission> subs = subsByTask.getOrDefault(task.getId(), List.of());
@@ -330,9 +436,6 @@ public class GroupService {
                     .map(resourceMap::get)
                     .filter(Objects::nonNull)
                     .toList();
-
-            boolean canDelete = task.getCreatedById().equals(me.getId())
-                    || group.getCreatedById().equals(me.getId());
 
             return new TaskView(
                     task.getId(),
@@ -363,6 +466,7 @@ public class GroupService {
                 group.getInviteCode(),
                 group.getCreatedById(),
                 groupCreator == null ? "Member" : groupCreator.getName(),
+                group.getCreatedById().equals(me.getId()),
                 group.getCreatedAt(),
                 members,
                 taskViews
@@ -397,6 +501,13 @@ public class GroupService {
                 ? priority.toUpperCase()
                 : "MEDIUM";
 
+        List<Long> cleanAssignees = assigneeIds == null
+                ? List.of()
+                : assigneeIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> cleanResources = taggedResourceIds == null
+                ? List.of()
+                : taggedResourceIds.stream().filter(Objects::nonNull).distinct().toList();
+
         GroupTask task = new GroupTask();
         task.setGroupId(groupId);
         task.setCreatedById(me.getId());
@@ -406,14 +517,12 @@ public class GroupService {
         task.setPriority(resolvedPriority);
         task.setDueAt(dueAt);
 
-        if (assigneeIds != null && !assigneeIds.isEmpty()) {
-            task.setAssigneeIds(assigneeIds.stream().filter(Objects::nonNull).distinct()
-                    .map(String::valueOf).collect(Collectors.joining(",")));
+        if (!cleanAssignees.isEmpty()) {
+            task.setAssigneeIds(cleanAssignees.stream().map(String::valueOf).collect(Collectors.joining(",")));
         }
 
-        if (taggedResourceIds != null && !taggedResourceIds.isEmpty()) {
-            task.setTaggedResourceIds(taggedResourceIds.stream().filter(Objects::nonNull).distinct()
-                    .map(String::valueOf).collect(Collectors.joining(",")));
+        if (!cleanResources.isEmpty()) {
+            task.setTaggedResourceIds(cleanResources.stream().map(String::valueOf).collect(Collectors.joining(",")));
         }
 
         GroupTask saved = taskRepository.save(task);
@@ -432,13 +541,39 @@ public class GroupService {
             }
         }
 
-        for (GroupMember member : memberRepository.findByGroupId(groupId)) {
-            if (!member.getUserId().equals(me.getId())) {
-                notificationService.notifyUser(
-                        member.getUserId(),
+        // Notify group members (never notify the creator about their own action)
+        Set<Long> assigneeSet = new HashSet<>(cleanAssignees);
+        List<GroupMember> members = memberRepository.findByGroupId(groupId);
+        Set<Long> recipientIds = members.stream()
+                .map(GroupMember::getUserId)
+                .filter(uid -> !uid.equals(me.getId()))
+                .collect(Collectors.toSet());
+
+        if (!recipientIds.isEmpty()) {
+            Map<Long, User> recipients = userRepository.findAllById(recipientIds).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+            String kindLabel = "TODO_LIST".equals(resolvedType) ? "to-do list" : "assignment";
+            String resourceSuffix = cleanResources.isEmpty() ? "" : " (with attached resource)";
+
+            for (User recipient : recipients.values()) {
+                boolean isAssigned = assigneeSet.contains(recipient.getId());
+                String msg = isAssigned
+                        ? me.getName() + " assigned you a " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + "."
+                        : me.getName() + " posted a new " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + ".";
+                String subject = isAssigned
+                        ? "Assigned in " + group.getName() + ": " + saved.getTitle()
+                        : "New activity in " + group.getName() + ": " + saved.getTitle();
+                String heading = isAssigned ? "New Task Assigned to You" : "New Group Activity";
+
+                notificationService.notifyUserWithEmail(
+                        recipient,
                         "GROUP_TASK",
-                        me.getName() + " posted \"" + saved.getTitle() + "\" in " + group.getName() + ".",
-                        null
+                        msg,
+                        cleanResources.isEmpty() ? null : cleanResources.get(0),
+                        subject,
+                        heading,
+                        "Open Group",
+                        "/groups"
                 );
             }
         }
@@ -453,11 +588,13 @@ public class GroupService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "To-do item not found"));
         GroupTask task = taskRepository.findById(item.getTaskId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
-        requireMembership(task.getGroupId(), me.getId());
+        StudyGroup group = findGroup(task.getGroupId());
+        requireMembership(group.getId(), me.getId());
 
         item.setCompleted(!item.isCompleted());
         GroupTodoItem saved = todoRepository.save(item);
-        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder());
+        boolean canDelete = task.getCreatedById().equals(me.getId()) || group.getCreatedById().equals(me.getId());
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete);
     }
 
     @Transactional
@@ -465,7 +602,8 @@ public class GroupService {
         User me = findUser(email);
         GroupTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
-        requireMembership(task.getGroupId(), me.getId());
+        StudyGroup group = findGroup(task.getGroupId());
+        requireMembership(group.getId(), me.getId());
 
         String clean = label == null ? "" : label.trim();
         if (clean.isEmpty()) {
@@ -479,7 +617,24 @@ public class GroupService {
         item.setCompleted(false);
         item.setSortOrder(existing.size());
         GroupTodoItem saved = todoRepository.save(item);
-        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder());
+        boolean canDelete = task.getCreatedById().equals(me.getId()) || group.getCreatedById().equals(me.getId());
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete);
+    }
+
+    @Transactional
+    public void deleteTodoItem(String email, Long itemId) {
+        User me = findUser(email);
+        GroupTodoItem item = todoRepository.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "To-do item not found"));
+        GroupTask task = taskRepository.findById(item.getTaskId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        StudyGroup group = findGroup(task.getGroupId());
+
+        if (!task.getCreatedById().equals(me.getId()) && !group.getCreatedById().equals(me.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to delete this to-do item");
+        }
+
+        todoRepository.delete(item);
     }
 
     @Transactional
@@ -515,9 +670,36 @@ public class GroupService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete this task");
         }
 
+        List<Long> assignees = parseIds(task.getAssigneeIds());
+        Set<Long> notifyIds = assignees.isEmpty()
+                ? memberRepository.findByGroupId(group.getId()).stream()
+                        .map(GroupMember::getUserId)
+                        .filter(uid -> !uid.equals(me.getId()))
+                        .collect(Collectors.toSet())
+                : assignees.stream().filter(uid -> !uid.equals(me.getId())).collect(Collectors.toSet());
+
+        Map<Long, User> recipients = notifyIds.isEmpty()
+                ? Map.of()
+                : userRepository.findAllById(notifyIds).stream()
+                        .collect(Collectors.toMap(User::getId, u -> u));
+
         todoRepository.deleteByTaskId(taskId);
         submissionRepository.deleteByTaskId(taskId);
         taskRepository.delete(task);
+
+        for (User recipient : recipients.values()) {
+            String msg = me.getName() + " removed \"" + task.getTitle() + "\" in " + group.getName() + ".";
+            notificationService.notifyUserWithEmail(
+                    recipient,
+                    "GROUP_TASK",
+                    msg,
+                    null,
+                    "Task removed in " + group.getName(),
+                    "Task Removed",
+                    "View Group",
+                    "/groups"
+            );
+        }
     }
 
     private Map<Long, TaggedResourceView> loadTaggedResources(List<GroupTask> tasks) {

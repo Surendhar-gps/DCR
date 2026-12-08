@@ -18,13 +18,16 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
 
     public NotificationService(
             NotificationRepository notificationRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            EmailService emailService
     ) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.emailService = emailService;
     }
 
     public record NotificationView(
@@ -75,6 +78,30 @@ public class NotificationService {
     @Transactional
     public void notifyUser(Long userId, String type, String message, Long resourceId) {
         notificationRepository.save(build(userId, type, message, resourceId));
+    }
+
+    @Transactional
+    public void notifyUserWithEmail(
+            User user,
+            String type,
+            String message,
+            Long resourceId,
+            String emailSubject,
+            String emailHeading,
+            String ctaLabel,
+            String ctaPath
+    ) {
+        if (user == null || user.getId() == null) return;
+        notificationRepository.save(build(user.getId(), type, message, resourceId));
+        emailService.sendHtmlEmail(
+                user.getEmail(),
+                user.getName(),
+                emailSubject,
+                emailHeading,
+                message,
+                ctaLabel,
+                ctaPath
+        );
     }
 
     @Transactional(readOnly = true)

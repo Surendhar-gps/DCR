@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadResource } from "../services/api";
+import { useToast } from "../context/ToastContext";
 import { MAX_DOCUMENT_SIZE, MAX_VIDEO_SIZE } from "../data/academicData";
 import "../styles/LearnPage.css";
 import "../styles/UploadResourcePage.css";
@@ -15,6 +16,7 @@ function fileKind(file) {
 
 export default function UploadResourcePage({ onUpload, onCancel }) {
   const fileInputRef = useRef(null);
+  const toast = useToast();
 
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
@@ -99,11 +101,15 @@ export default function UploadResourcePage({ onUpload, onCancel }) {
         onUpload(result);
       }
 
-      setSuccess(result?.message || "Resource uploaded successfully!");
+      const msg = result?.message || "Resource uploaded successfully!";
+      setSuccess(msg);
+      toast.success(msg);
       setTitle("");
       clearFile();
     } catch (err) {
-      setError(err.message || "Upload failed. Please try again.");
+      const msg = err.message || "Upload failed. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

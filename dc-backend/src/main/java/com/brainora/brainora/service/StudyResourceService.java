@@ -349,15 +349,24 @@ public class StudyResourceService {
     }
 
 
-    // Delete a resource uploaded by the logged-in user.
+    // Delete a resource uploaded by the logged-in user (403 if not the uploader).
     @Transactional
     public void deleteResource(Long id, String email) {
 
-        StudyResource resource = resourceRepository.findByIdAndUploader_Email(id, email)
+        StudyResource resource = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Resource not found or you do not have permission"
+                        "Resource not found"
                 ));
+
+        if (resource.getUploader() == null
+                || resource.getUploader().getEmail() == null
+                || !resource.getUploader().getEmail().equalsIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only delete resources you uploaded."
+            );
+        }
 
         try {
             Files.deleteIfExists(resolveFilePath(resource));

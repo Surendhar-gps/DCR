@@ -460,6 +460,27 @@ export function getGroupDetail(id) {
   });
 }
 
+export function deleteGroup(id) {
+  return request(`/api/groups/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+export function leaveGroup(id) {
+  return request(`/api/groups/${encodeURIComponent(id)}/leave`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function deleteTodoItem(itemId) {
+  return request(`/api/groups/todos/${encodeURIComponent(itemId)}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
 export function joinGroupByCode(inviteCode) {
   return request(`/api/groups/join/${encodeURIComponent(inviteCode)}`, {
     method: 'POST',

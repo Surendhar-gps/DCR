@@ -1,22 +1,13 @@
-/* The frame around every logged-in page: top bar + left sidebar + content area.
-   Scoped under .app-shell so it cannot affect Login and Register pages. */
+/* App shell: Topbar + Fixed Sidebar (Drawer on mobile) + Bright/Dark Content Area */
 
 .app-shell {
-  --teal: #111111;
-  --teal-dark: #111111;
-  --ink: #111111;
-  --muted: #525252;
-  --line: #e5e5e5;
-  --mint: #f3f3f3;
+  --topbar-h: 64px;
+  --sidebar-width: 232px;
 
-  --topbar-h: 70px;
-  --sidebar-width: 210px;
-
-  position: relative;
   min-height: 100vh;
-  color: #0a0a0a;
-  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  background: var(--bg);
 }
 
 .app-shell button,
@@ -28,82 +19,74 @@
   cursor: pointer;
 }
 
-/* ---------- top bar ---------- */
+/* ---------- Top bar ---------- */
 
 .topbar {
   height: var(--topbar-h);
-  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 34px;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-bottom: 1.5px solid rgba(37, 99, 235, 0.25);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
-
+  gap: 12px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
   position: sticky;
   top: 0;
   z-index: 200;
 }
 
-/* Menu button: shown only on phones and small tablets (see media query) */
 .menu-button {
   display: none;
   flex: 0 0 auto;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  border: 0;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: #111111;
+  color: var(--text-primary);
 }
 
 .menu-button svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
 }
 
 .menu-button:hover {
-  background: #f4f4f4;
+  background: var(--surface-hover);
 }
 
 .brand {
-  width: 160px;
+  width: auto;
   display: flex;
   align-items: center;
-  flex: 0 0 160px;
+  flex: 0 0 auto;
   text-decoration: none;
-  color: inherit;
-}
-
-.brand-logo {
-  width: 160px;
-  height: 52px;
-  object-fit: contain;
-  object-position: left center;
+  color: var(--text-primary);
+  min-height: 44px;
+  padding-right: 6px;
 }
 
 .top-divider {
-  height: 42px;
+  height: 26px;
   width: 1px;
-  background: #d4d4d4;
+  background: var(--border);
 }
 
 .page-label {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 22px;
-  font-weight: 700;
-  margin-left: 0;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
 
 .page-label svg {
-  width: 27px;
-  height: 27px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
 }
 
 .top-spacer {
@@ -112,39 +95,26 @@
 
 .icon-button {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #111111;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
-}
-
-.icon-button:hover,
-.profile-button:hover {
-  background: #f4f4f4;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .icon-button svg {
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
 }
 
-.notification-dot {
-  position: absolute;
-  right: 5px;
-  top: 4px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--teal);
-  border: 2px solid white;
+.icon-button:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
 }
-
-/* ---------- profile button + dropdown ---------- */
 
 .profile-wrap {
   position: relative;
@@ -153,107 +123,108 @@
 .profile-button {
   display: flex;
   align-items: center;
-  gap: 11px;
-  border: 0;
-  background: transparent;
-  padding: 6px 9px;
-  border-radius: 24px;
-  color: var(--ink);
-  font-size: 18px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-button:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
 }
 
 .profile-button svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
 }
 
 .avatar {
-  width: 43px;
-  height: 43px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: white;
-  background: linear-gradient(135deg, #111111, #111111);
-  font-size: 20px;
-  font-weight: 600;
+  color: var(--primary-fg);
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--primary);
 }
 
 .profile-menu {
   position: absolute;
+  top: calc(100% + 8px);
   right: 0;
-  top: calc(100% + 10px);
   min-width: 170px;
-  padding: 8px;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.13);
-  display: none;
-  z-index: 300;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: 0.16s ease;
 }
 
 .profile-menu.open {
-  display: block;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 .profile-menu a,
 .profile-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
-  text-align: left;
-  color: var(--ink);
+  color: var(--text-primary);
   text-decoration: none;
-  border-radius: 8px;
+  text-align: left;
   font-size: 14px;
+  font-weight: 500;
 }
 
 .profile-menu a:hover,
 .profile-menu button:hover {
-  background: #f4f4f4;
-  color: var(--teal-dark);
+  background: var(--surface-hover);
 }
 
-/* ---------- sidebar + content ---------- */
+/* ---------- Sidebar + Main ---------- */
 
 .app-layout {
-  position: relative;
-  z-index: 1;
   display: flex;
   min-height: calc(100vh - var(--topbar-h));
+  background: var(--bg);
 }
 
-/* Fixed sidebar: remains in place while the page content scrolls */
 .sidebar {
   position: fixed;
   top: var(--topbar-h);
   left: 0;
   bottom: 0;
-
   width: var(--sidebar-width);
-  box-sizing: border-box;
-  padding: 38px 13px 25px;
-
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-right: 1.5px solid rgba(37, 99, 235, 0.22);
-  box-shadow: 8px 0 24px rgba(15, 23, 42, 0.06);
-
+  padding: 20px 12px 24px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 100;
 }
 
-/* Logo + close button at the top of the drawer: mobile only */
-.drawer-head {
-  display: none;
-}
-
-/* Dimmed background behind the open drawer: mobile only */
+.drawer-head,
 .drawer-backdrop {
   display: none;
 }
@@ -261,115 +232,106 @@
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 17px;
+  gap: 12px;
   width: 100%;
-  min-height: 61px;
-  padding: 0 29px;
-  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
   background: transparent;
-  border-radius: 13px;
-  color: #111111;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
   text-decoration: none;
   text-align: left;
-  font-size: 18px;
+  font-size: 14.5px;
   font-weight: 500;
-  transition: background 0.18s, color 0.18s;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .nav-link svg {
-  width: 24px;
-  height: 24px;
+  width: 19px;
+  height: 19px;
   flex: 0 0 auto;
 }
 
 .nav-link:hover {
-  background: #f7f7f7;
-  color: var(--teal-dark);
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .nav-link.active {
-  background: #111111;
-  color: #ffffff;
-  font-weight: 650;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 
 .nav-separator {
   height: 1px;
-  background: #e5e5e5;
-  margin: 21px 22px 20px;
+  background: var(--border);
+  margin: 14px 10px;
 }
 
-/* Main content is offset by the fixed sidebar width */
 .main {
-  position: relative;
-  isolation: isolate;
   flex: 1;
   min-width: 0;
   margin-left: var(--sidebar-width);
-  padding: 24px clamp(16px, 3vw, 48px) 84px;
-  overflow-x: hidden;
+  padding: 28px clamp(16px, 3vw, 40px) 88px;
+  background: var(--bg);
 }
 
-.main::before,
-.main::after {
-  content: "";
+/* ---------- Notification badge ---------- */
+
+.notification-count {
   position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: 620px;
-  height: 340px;
-  opacity: 0.78;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.main::before {
-  top: -180px;
-  left: -160px;
-  border-radius: 0 0 70% 0;
-  background: linear-gradient(135deg, #e8e8e8, rgba(240, 240, 240, 0.2));
-  transform: rotate(-9deg);
-}
-
-.main::after {
-  right: -280px;
-  bottom: -230px;
-  border-radius: 70% 0 0 0;
-  background: linear-gradient(315deg, #ededed, rgba(235, 235, 235, 0.25));
-  transform: rotate(-10deg);
-}
-
-/* ---------- placeholder page for sections that are not built yet ---------- */
+/* ---------- Coming soon ---------- */
 
 .coming-soon {
   max-width: 520px;
-  margin: 40px auto;
-  padding: 0 20px;
+  margin: 48px auto;
+  padding: 32px 24px;
   text-align: center;
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
-  color: #111111;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
 }
 
 .coming-soon h1 {
   margin: 0 0 10px;
-  font-size: 38px;
-  color: #000000;
+  font-size: var(--text-2xl);
+  color: var(--text-primary);
 }
 
 .coming-soon p {
   margin: 0 0 18px;
-  color: #525252;
-  font-size: 18px;
+  color: var(--text-secondary);
+  font-size: var(--text-md);
 }
 
 .coming-soon a {
-  color: #111111;
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
@@ -378,109 +340,37 @@
   text-decoration: underline;
 }
 
-/* ---- Total credits pill in the top bar ---- */
-.credit-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 14px;
-  margin-right: 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--mint);
-  color: var(--teal-dark);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
+/* ---------- Responsive (Tablet & Mobile Drawer) ---------- */
 
-.credit-pill strong {
-  color: var(--ink);
-  font-size: 15px;
-}
-
-.credit-pill:hover {
-  border-color: var(--teal);
-}
-
-/* ---------- smaller screens ---------- */
-
-@media (max-width: 1100px) {
+@media (max-width: 960px) {
   .app-shell {
-    --sidebar-width: 230px;
-  }
-
-  .sidebar {
-    width: var(--sidebar-width);
-  }
-}
-
-/* ===== Phones and small tablets: the sidebar becomes a slide-in drawer ===== */
-@media (max-width: 760px) {
-  .app-shell {
-    --topbar-h: 64px;
+    --sidebar-width: 0px;
   }
 
   .topbar {
-    padding: 0 14px;
-    gap: 10px;
+    padding: 0 12px;
+    gap: 8px;
   }
 
   .menu-button {
     display: grid;
   }
 
-  .brand {
-    width: auto;
-    flex: 0 0 auto;
-  }
-
-  .brand-logo {
-    width: 110px;
-    height: 40px;
-  }
-
-  .page-label {
-    font-size: 18px;
-    gap: 8px;
-  }
-
-  .page-label svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .profile-button {
-    gap: 7px;
-    font-size: 15px;
-    padding: 4px;
-  }
-
-  .avatar {
-    width: 36px;
-    height: 36px;
-    font-size: 17px;
-  }
-
-  /* The sidebar slides in from the left over the page */
   .sidebar {
     top: 0;
-    width: min(82vw, 300px);
-    padding: 0 13px 25px;
+    width: min(82vw, 290px);
+    padding: 0 12px 24px;
     z-index: 400;
-
     transform: translateX(-105%);
     visibility: hidden;
-    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
   }
 
   .sidebar.open {
     transform: translateX(0);
     visibility: visible;
-    transition: transform 0.25s ease;
-    box-shadow: 12px 0 40px rgba(20, 37, 44, 0.25);
+    transition: transform 0.22s ease;
+    box-shadow: var(--shadow-lg);
   }
 
   .drawer-head {
@@ -488,36 +378,29 @@
     align-items: center;
     justify-content: space-between;
     height: var(--topbar-h);
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     padding: 0 4px 0 8px;
-    border-bottom: 1px solid #e5e5e5;
-  }
-
-  .drawer-logo {
-    width: 120px;
-    height: 42px;
-    object-fit: contain;
-    object-position: left center;
+    border-bottom: 1px solid var(--border);
   }
 
   .drawer-close {
     display: grid;
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     place-items: center;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     background: transparent;
-    color: #111111;
+    color: var(--text-primary);
   }
 
   .drawer-close svg {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
   }
 
   .drawer-close:hover {
-    background: #f4f4f4;
+    background: var(--surface-hover);
   }
 
   .drawer-backdrop {
@@ -525,52 +408,19 @@
     position: fixed;
     inset: 0;
     z-index: 350;
-    background: rgba(20, 37, 44, 0.45);
+    background: rgba(15, 23, 42, 0.45);
   }
 
-  .nav-link {
-    min-height: 56px;
-    padding: 0 20px;
-  }
-
-  /* The page uses the full width */
   .main {
     margin-left: 0;
-    padding: 18px 14px 86px;
-  }
-
-  .main::before,
-  .main::after {
-    width: 360px;
-    height: 220px;
+    padding: 20px 14px 88px;
   }
 }
 
-/* The page name and divider would crowd the top bar */
 @media (max-width: 680px) {
   .top-divider,
   .page-label {
     display: none;
-  }
-}
-
-/* Credits: show only the star and the number */
-@media (max-width: 560px) {
-  .credit-pill {
-    margin-right: 0;
-    padding: 0 11px;
-  }
-
-  .credit-pill span:last-child {
-    display: none;
-  }
-}
-
-/* Small phones */
-@media (max-width: 480px) {
-  .topbar {
-    padding: 0 10px;
-    gap: 8px;
   }
 
   .profile-button > span:not(.avatar),
@@ -578,52 +428,9 @@
     display: none;
   }
 
-  .icon-button {
-    width: 38px;
-    height: 38px;
+  .profile-button {
+    padding: 4px;
+    min-width: 44px;
+    justify-content: center;
   }
-
-  .icon-button svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .main {
-    padding: 14px 10px 84px;
-  }
-}
-
-@media (max-width: 340px) {
-  .brand-logo {
-    width: 84px;
-    height: 32px;
-  }
-}
-
-/* ---- Unread number on the bell (replaces the small dot) ---- */
-.notification-count {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 19px;
-  height: 19px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: 2px solid #ffffff;
-  border-radius: 999px;
-  background: #111111;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* More sidebar tabs: slightly tighter so they fit on short screens */
-.sidebar .nav-link {
-  min-height: 48px;
-  font-size: 15.5px;
-  padding: 0 20px;
-  gap: 13px;
 }

@@ -4,6 +4,8 @@ import {
   getMyUploads,
   deleteResource,
 } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import useResourceFile from "../hooks/useResourceFile";
 import ResourceRating from "../components/ResourceRating";
 import TopRecommended from "../components/TopRecommended";
@@ -96,6 +98,8 @@ function ResourceCard({ resource, canDelete, deleting, onDelete, disabled }) {
 }
 
 export default function ResourcesPage() {
+  const { user } = useAuth();
+  const toast = useToast();
   const [resources, setResources] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("all");
@@ -142,8 +146,11 @@ export default function ResourcesPage() {
       setActionError("");
       await deleteResource(resource.id);
       setResources((current) => current.filter((item) => item.id !== resource.id));
+      toast.success("Resource deleted.");
     } catch (err) {
-      setActionError(err.message || "Unable to delete this resource.");
+      const msg = err.message || "Unable to delete this resource.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setActiveAction(null);
     }
@@ -210,16 +217,25 @@ export default function ResourcesPage() {
         </div>
       ) : filteredResources.length ? (
         <div className="resources-grid" aria-label="Resources">
-          {filteredResources.map((resource) => (
-            <ResourceCard
-              key={resource.id}
-              resource={resource}
-              canDelete={activeTab === "mine"}
-              deleting={activeAction === `${resource.id}-delete`}
-              onDelete={handleDelete}
-              disabled={activeAction !== null}
-            />
-          ))}
+          {filteredResources.map((resource) => {
+            const isOwner =
+              activeTab === "mine" ||
+              Boolean(
+                user?.email &&
+                  resource.uploaderEmail &&
+                  user.email.toLowerCase() === resource.uploaderEmail.toLowerCase()
+              );
+            return (
+              <ResourceCard
+                key={resource.id}
+                resource={resource}
+                canDelete={isOwner}
+                deleting={activeAction === `${resource.id}-delete`}
+                onDelete={handleDelete}
+                disabled={activeAction !== null}
+              />
+            );
+          })}
         </div>
       ) : (
         <div className="resources-empty">

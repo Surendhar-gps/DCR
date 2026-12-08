@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { register } from '../services/api';
 import { UserIcon, MailIcon, LockIcon, EyeIcon, EyeOffIcon, CampusIcon, ChevronDownIcon, AlertIcon } from '../components/icons';
 import BrandMark from '../components/BrandMark';
-import PageBackdropArt from '../components/PageBackdropArt';
 import '../styles/auth.css';
 
 function RegisterPage() {
@@ -39,7 +38,6 @@ function RegisterPage() {
 
   return (
     <div className="auth-page">
-      <PageBackdropArt />
       <div className="wave top" aria-hidden="true" />
       <div className="wave bottom" aria-hidden="true" />
 

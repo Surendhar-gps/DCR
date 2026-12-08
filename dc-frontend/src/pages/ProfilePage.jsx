@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResources } from '../context/ResourceContext';
+import { useToast } from '../context/ToastContext';
 import { resolveResourceUrl } from '../services/api';
 import '../styles/ProfilePage.css';
 
@@ -13,6 +14,7 @@ function formatDate(value) {
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
   const { myUploads, deleteResource } = useResources();
+  const toast = useToast();
   const imageInput = useRef(null);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
@@ -90,7 +92,7 @@ export default function ProfilePage() {
       }
       if (target.revoke) setTimeout(target.revoke, 60000);
     } catch (error) {
-      alert(error.message || 'Unable to open resource.');
+      toast.error(error.message || 'Unable to open resource.');
     }
   }
 
@@ -99,8 +101,9 @@ export default function ProfilePage() {
 
     try {
       await deleteResource(item.id);
+      toast.success('Upload deleted.');
     } catch (error) {
-      alert(error.message || 'Unable to delete this upload.');
+      toast.error(error.message || 'Unable to delete this upload.');
     }
   }
 

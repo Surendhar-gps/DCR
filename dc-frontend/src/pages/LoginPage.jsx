@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon, AlertIcon } from '../components/icons';
 import BrandMark from '../components/BrandMark';
-import PageBackdropArt from '../components/PageBackdropArt';
 import '../styles/auth.css';
 
 function LoginPage() {
@@ -40,7 +39,6 @@ function LoginPage() {
 
   return (
     <div className="auth-page">
-      <PageBackdropArt />
       <div className="wave top" aria-hidden="true" />
       <div className="wave bottom" aria-hidden="true" />
 

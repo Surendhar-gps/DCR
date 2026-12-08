@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import ChatbotWidget from './ChatbotWidget';
 import BrandMark from './BrandMark';
-import PageBackdropArt from './PageBackdropArt';
+import ThemeToggle from './ThemeToggle';
 import {
   DashboardIcon,
   UserIcon,
@@ -105,7 +105,6 @@ function AppLayout() {
 
   return (
     <div className="app-shell">
-      <PageBackdropArt />
       <header className="topbar">
         <button
           className="menu-button"
@@ -131,6 +130,8 @@ function AppLayout() {
         )}
 
         <div className="top-spacer" />
+
+        <ThemeToggle />
 
         <Link
           className="icon-button"

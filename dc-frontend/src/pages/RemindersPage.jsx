@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getReminders, createReminder, deleteReminder } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import '../styles/NewModules.css';
@@ -18,6 +19,7 @@ function formatWhen(value) {
 }
 
 export default function RemindersPage() {
+  const toast = useToast();
   const [reminders, setReminders] = useState([]);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -74,19 +76,26 @@ export default function RemindersPage() {
       setRepeatCount(1);
       setTaggedResources([]);
       await load();
+      toast.success('Reminder scheduled.');
     } catch (err) {
-      setError(err.message || 'Could not create reminder.');
+      const msg = err.message || 'Could not create reminder.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(id) {
+    if (!window.confirm('Delete this reminder?')) return;
     try {
       await deleteReminder(id);
       setReminders((prev) => prev.filter((r) => r.id !== id));
+      toast.success('Reminder deleted.');
     } catch (err) {
-      setError(err.message || 'Could not delete reminder.');
+      const msg = err.message || 'Could not delete reminder.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 
