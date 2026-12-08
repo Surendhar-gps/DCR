@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
-import { askRecileAi } from '../services/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUp, KeyRound, X } from 'lucide-react';
+import {
+  askRecileAi,
+  getAiStatus,
+  getStoredAiApiKey,
+  setStoredAiApiKey,
+} from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import '../styles/NewModules.css';
@@ -29,12 +35,29 @@ const STARTER_PROMPTS = [
 ];
 
 export default function SparkAiPage() {
+  const toast = useToast();
   const [messages, setMessages] = useState([]);
   const [prompt, setPrompt] = useState('');
   const [attachedResources, setAttachedResources] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [aiStatus, setAiStatus] = useState({ configured: false, provider: 'none', model: '' });
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [keyInput, setKeyInput] = useState(() => getStoredAiApiKey());
   const streamRef = useRef(null);
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const status = await getAiStatus();
+      if (status) setAiStatus(status);
+    } catch {
+      // Ignore silent status check errors; prompt calls will report explicitly.
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshStatus();
+  }, [refreshStatus]);
 
   useEffect(() => {
     if (streamRef.current) {
@@ -90,20 +113,107 @@ export default function SparkAiPage() {
           <span>Spark AI</span>
         </div>
 
-        {messages.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             className="dc-btn-secondary"
             onClick={() => {
-              setMessages([]);
-              setAttachedResources([]);
-              setError('');
+              setKeyInput(getStoredAiApiKey());
+              setKeyModalOpen(true);
+            }}
+            title="Configure Spark AI API key"
+          >
+            <KeyRound size={15} />
+            <span>{aiStatus.configured ? `API Key (${aiStatus.provider})` : 'Set API Key'}</span>
+          </button>
+
+          {messages.length > 0 && (
+            <button
+              type="button"
+              className="dc-btn-secondary"
+              onClick={() => {
+                setMessages([]);
+                setAttachedResources([]);
+                setError('');
+              }}
+            >
+              New Chat
+            </button>
+          )}
+        </div>
+      </div>
+
+      {keyModalOpen && (
+        <div
+          className="dc-modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setKeyModalOpen(false);
+          }}
+        >
+          <form
+            className="dc-modal-card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setStoredAiApiKey(keyInput);
+              setKeyModalOpen(false);
+              await refreshStatus();
+              toast.success(
+                keyInput.trim()
+                  ? 'API key saved for Spark AI & Chatbot.'
+                  : 'Saved browser API key cleared.'
+              );
             }}
           >
-            New Chat
-          </button>
-        )}
-      </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Spark AI API Key</h3>
+              <button
+                type="button"
+                className="dc-icon-close"
+                aria-label="Close"
+                onClick={() => setKeyModalOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Paste a Gemini (<code>AIza...</code>), OpenAI (<code>sk-...</code>), or Groq (<code>gsk_...</code>) API key.
+              You can also set <code>VITE_GEMINI_API_KEY</code> in <code>dc-frontend/.env</code> (or <code>dc-frontend/.env.local</code>).
+            </p>
+            <input
+              className="dc-input"
+              type="password"
+              placeholder="Paste API key..."
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              autoComplete="off"
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+              {getStoredAiApiKey() && (
+                <button
+                  type="button"
+                  className="dc-btn-danger"
+                  onClick={async () => {
+                    setStoredAiApiKey('');
+                    setKeyInput('');
+                    setKeyModalOpen(false);
+                    await refreshStatus();
+                    toast.info('Saved browser API key cleared.');
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button type="button" className="dc-btn-secondary" onClick={() => setKeyModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="dc-btn-primary">
+                Save Key
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {error && (
         <div className="dc-error" style={{ marginBottom: 12 }}>

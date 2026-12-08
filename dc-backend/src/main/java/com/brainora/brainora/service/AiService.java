@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,9 @@ public class AiService {
     public record AttachedResource(Long id, String title, String filename) {
     }
 
+    public record AiStatus(boolean configured, String provider, String model) {
+    }
+
     public record AiResponse(
             String answer,
             boolean configured,
@@ -59,7 +63,20 @@ public class AiService {
     ) {
     }
 
+    public AiStatus getStatus(String requestApiKey) {
+        String resolvedKey = resolveApiKey(requestApiKey);
+        if (resolvedKey.isBlank()) {
+            return new AiStatus(false, "none", model);
+        }
+        String provider = detectProvider(resolvedKey);
+        return new AiStatus(true, provider, effectiveModel(provider));
+    }
+
     public AiResponse ask(String prompt, List<Long> resourceIds) {
+        return ask(prompt, resourceIds, null);
+    }
+
+    public AiResponse ask(String prompt, List<Long> resourceIds, String requestApiKey) {
         String cleanPrompt = prompt == null ? "" : prompt.trim();
         if (cleanPrompt.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a question.");
@@ -88,32 +105,111 @@ public class AiService {
                 ? context.substring(0, MAX_CONTEXT_CHARS) + "\n...[truncated]"
                 : context.toString();
 
-        if (apiKey == null || apiKey.isBlank()) {
+        String resolvedKey = resolveApiKey(requestApiKey);
+        if (resolvedKey.isBlank()) {
             String fallback = buildUnconfiguredFallback(cleanPrompt, attached, contextText);
             return new AiResponse(fallback, false, attached);
         }
 
         String systemInstruction = contextText.isBlank()
-                ? "You are Spark AI, a helpful study and office assistant for D- Office. Answer clearly and concisely."
-                : "You are Spark AI, an intelligent assistant for D- Office. Use the attached resource content below to answer the user's question accurately. If the answer is not in the resource, state that clearly.\n"
+                ? "You are Spark AI, a helpful study and office assistant for D-Office. Answer clearly and concisely."
+                : "You are Spark AI, an intelligent assistant for D-Office. Use the attached resource content below to answer the user's question accurately. If the answer is not in the resource, state that clearly.\n"
                         + contextText;
 
         String fullPrompt = systemInstruction + "\n\nStudent Question: " + cleanPrompt;
 
         try {
-            String answer = callGemini(fullPrompt);
+            String provider = detectProvider(resolvedKey);
+            String targetModel = effectiveModel(provider);
+            String answer = switch (provider) {
+                case "openai" -> callOpenAiCompatible(
+                        "https://api.openai.com/v1/chat/completions",
+                        resolvedKey,
+                        targetModel,
+                        fullPrompt
+                );
+                case "groq" -> callOpenAiCompatible(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        resolvedKey,
+                        targetModel,
+                        fullPrompt
+                );
+                default -> callGemini(resolvedKey, targetModel, fullPrompt);
+            };
             return new AiResponse(answer, true, attached);
         } catch (Exception ex) {
-            String fallback = "Spark AI could not reach the Gemini API (" + ex.getMessage() + ")."
+            String fallback = "Spark AI could not reach the AI API (" + ex.getMessage() + ")."
                     + (contextText.isBlank() ? "" : "\n\nExtracted excerpt from attached resource:\n" + previewExcerpt(contextText));
             return new AiResponse(fallback, false, attached);
         }
     }
 
+    private String resolveApiKey(String requestApiKey) {
+        if (requestApiKey != null && !requestApiKey.isBlank()) {
+            return requestApiKey.trim();
+        }
+        if (apiKey != null && !apiKey.isBlank()) {
+            return apiKey.trim();
+        }
+        String envGemini = System.getenv("GEMINI_API_KEY");
+        if (envGemini != null && !envGemini.isBlank()) {
+            return envGemini.trim();
+        }
+        return readKeyFromDotEnv().orElse("");
+    }
+
+    private Optional<String> readKeyFromDotEnv() {
+        List<Path> candidates = List.of(
+                Paths.get(".env"),
+                Paths.get("dc-backend", ".env")
+        );
+        for (Path path : candidates) {
+            if (!Files.isRegularFile(path)) {
+                continue;
+            }
+            try {
+                for (String rawLine : Files.readAllLines(path)) {
+                    String line = rawLine.trim();
+                    if (line.isEmpty() || line.startsWith("#") || !line.contains("=")) {
+                        continue;
+                    }
+                    int eq = line.indexOf('=');
+                    String k = line.substring(0, eq).trim();
+                    String v = line.substring(eq + 1).trim();
+                    if ((k.equals("AI_API_KEY") || k.equals("GEMINI_API_KEY")) && !v.isEmpty()) {
+                        return Optional.of(v);
+                    }
+                }
+            } catch (IOException ignored) {
+                // Keep searching other fallback locations.
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static String detectProvider(String key) {
+        if (key.startsWith("sk-")) {
+            return "openai";
+        }
+        if (key.startsWith("gsk_")) {
+            return "groq";
+        }
+        return "gemini";
+    }
+
+    private String effectiveModel(String provider) {
+        String configured = model == null ? "" : model.trim();
+        return switch (provider) {
+            case "openai" -> (configured.isEmpty() || configured.startsWith("gemini")) ? "gpt-4o-mini" : configured;
+            case "groq" -> (configured.isEmpty() || configured.startsWith("gemini")) ? "llama-3.3-70b-versatile" : configured;
+            default -> configured.isEmpty() ? "gemini-2.5-flash" : configured;
+        };
+    }
+
     @SuppressWarnings("unchecked")
-    private String callGemini(String prompt) {
+    private String callGemini(String key, String targetModel, String prompt) {
         String url = "https://generativelanguage.googleapis.com/v1beta/models/"
-                + model + ":generateContent?key=" + apiKey.trim();
+                + targetModel + ":generateContent?key=" + key;
 
         Map<String, Object> body = Map.of(
                 "contents", List.of(
@@ -151,19 +247,50 @@ public class AiService {
         return text == null ? "" : text.toString();
     }
 
+    @SuppressWarnings("unchecked")
+    private String callOpenAiCompatible(String endpoint, String key, String targetModel, String prompt) {
+        Map<String, Object> body = Map.of(
+                "model", targetModel,
+                "messages", List.of(Map.of("role", "user", "content", prompt))
+        );
+
+        Map<String, Object> response = restClient.post()
+                .uri(endpoint)
+                .header("Authorization", "Bearer " + key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(Map.class);
+
+        if (response == null) {
+            throw new IllegalStateException("Empty response from AI API");
+        }
+
+        List<Map<String, Object>> choices = (List<Map<String, Object>>) response.get("choices");
+        if (choices == null || choices.isEmpty()) {
+            throw new IllegalStateException("No answer choices returned");
+        }
+
+        Map<String, Object> message = (Map<String, Object>) choices.get(0).get("message");
+        if (message == null || message.get("content") == null) {
+            throw new IllegalStateException("Missing choice message content");
+        }
+        return message.get("content").toString();
+    }
+
     private String buildUnconfiguredFallback(
             String prompt,
             List<AttachedResource> attached,
             String contextText
     ) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Spark AI is ready, but no `AI_API_KEY` (Gemini API key) is configured on the backend yet.");
+        sb.append("Spark AI is ready, but no API key is configured yet.");
         if (!attached.isEmpty()) {
             sb.append("\n\nAttached resource(s) read successfully: ");
             sb.append(String.join(", ", attached.stream().map(AttachedResource::title).toList()));
             sb.append("\n\nPreview of extracted content:\n").append(previewExcerpt(contextText));
         } else {
-            sb.append("\n\nTip: Set `AI_API_KEY` in `dc-backend/.env` and restart the server to enable full AI answers for: \"")
+            sb.append("\n\nAdd `VITE_GEMINI_API_KEY=your_key` in `dc-frontend/.env` (or `dc-frontend/.env.local`), set `AI_API_KEY` in `dc-backend/.env`, or click \"API Key\" above to enable full AI answers for: \"")
                     .append(prompt).append("\".");
         }
         return sb.toString();

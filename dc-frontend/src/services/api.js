@@ -426,10 +426,48 @@ export function removeChatLock(otherUserId, pin) {
 // SPARK AI
 // ==========================================
 
+const AI_KEY_STORAGE = 'doffice_ai_api_key';
+
+export function getStoredAiApiKey() {
+  return (localStorage.getItem(AI_KEY_STORAGE) || '').trim();
+}
+
+export function setStoredAiApiKey(value) {
+  const clean = (value || '').trim();
+  if (clean) {
+    localStorage.setItem(AI_KEY_STORAGE, clean);
+  } else {
+    localStorage.removeItem(AI_KEY_STORAGE);
+  }
+}
+
+export function getConfiguredAiApiKey() {
+  return (
+    import.meta.env.VITE_GEMINI_API_KEY ||
+    import.meta.env.VITE_AI_API_KEY ||
+    getStoredAiApiKey() ||
+    ''
+  ).trim();
+}
+
+function buildAiHeaders() {
+  const apiKey = getConfiguredAiApiKey();
+  return apiKey ? { 'X-AI-API-Key': apiKey } : {};
+}
+
+export function getAiStatus() {
+  return request('/api/ai/status', {
+    method: 'GET',
+    auth: true,
+    headers: buildAiHeaders(),
+  });
+}
+
 export function askRecileAi({ prompt, resourceIds = [] }) {
   return request('/api/ai/ask', {
     method: 'POST',
     auth: true,
+    headers: buildAiHeaders(),
     body: { prompt, resourceIds },
   });
 }
