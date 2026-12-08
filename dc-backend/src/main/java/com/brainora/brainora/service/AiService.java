@@ -42,7 +42,7 @@ public class AiService {
     @Value("${ai.api-key:}")
     private String apiKey;
 
-    @Value("${ai.model:gemini-2.5-flash}")
+    @Value("${ai.model:gemini-3.5-flash-lite}")
     private String model;
 
     public AiService(StudyResourceService resourceService) {
@@ -202,7 +202,7 @@ public class AiService {
         return switch (provider) {
             case "openai" -> (configured.isEmpty() || configured.startsWith("gemini")) ? "gpt-4o-mini" : configured;
             case "groq" -> (configured.isEmpty() || configured.startsWith("gemini")) ? "llama-3.3-70b-versatile" : configured;
-            default -> configured.isEmpty() ? "gemini-2.5-flash" : configured;
+            default -> configured.isEmpty() ? "gemini-3.5-flash-lite" : configured;
         };
     }
 
