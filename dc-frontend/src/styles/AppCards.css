@@ -13,11 +13,48 @@
   box-shadow: var(--shadow-sm);
 }
 
-.app-shell .main .learn-subject-card:hover,
-.app-shell .main .beyond-card:hover,
-.app-shell .main .learn-resource-card:hover,
-.app-shell .main .resource-card:hover,
-.app-shell .main .notifications-list li:hover {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
+.app-shell .main :is(
+  .learn-subject-card,
+  .beyond-card,
+  .learn-resource-card,
+  .resource-card,
+  .track-stat-card,
+  .track-panel,
+  .profile-summary-card,
+  .my-uploads-card,
+  .notifications-list li
+):focus-visible {
+  border-color: var(--hover-border);
+  box-shadow: var(--hover-ring);
+}
+
+@media (hover: hover) {
+  .app-shell .main :is(
+    .learn-subject-card,
+    .beyond-card,
+    .learn-resource-card,
+    .resource-card,
+    .track-stat-card,
+    .track-panel,
+    .profile-summary-card,
+    .my-uploads-card,
+    .notifications-list li
+  ):hover {
+    border-color: var(--hover-border);
+    box-shadow: var(--hover-ring);
+  }
+}
+
+@media (hover: none) {
+  .app-shell .main :is(
+    .learn-subject-card,
+    .beyond-card,
+    .learn-resource-card,
+    .resource-card,
+    .notifications-list li
+  ):active {
+    border-color: var(--hover-border);
+    box-shadow: var(--hover-ring);
+    transform: scale(0.985);
+  }
 }

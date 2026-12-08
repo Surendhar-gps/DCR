@@ -28,8 +28,8 @@
   gap: 12px;
   padding: 0 24px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  border-bottom: 0;
+  box-shadow: var(--shadow-topbar);
   position: sticky;
   top: 0;
   z-index: 200;
@@ -113,7 +113,6 @@
 
 .icon-button:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
 .profile-wrap {
@@ -137,7 +136,6 @@
 
 .profile-button:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
 .profile-button svg {
@@ -218,7 +216,8 @@
   width: var(--sidebar-width);
   padding: 20px 12px 24px;
   background: var(--surface);
-  border-right: 1px solid var(--border);
+  border-right: 0;
+  box-shadow: var(--shadow-sidebar);
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 100;
@@ -370,7 +369,7 @@
     transform: translateX(0);
     visibility: visible;
     transition: transform 0.22s ease;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-drawer);
   }
 
   .drawer-head {
@@ -408,7 +407,8 @@
     position: fixed;
     inset: 0;
     z-index: 350;
-    background: rgba(15, 23, 42, 0.45);
+    background: var(--backdrop-overlay);
+    backdrop-filter: blur(2px);
   }
 
   .main {

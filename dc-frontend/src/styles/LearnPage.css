@@ -189,9 +189,7 @@
 
 .learn-subject-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
   background: var(--surface-hover);
-  box-shadow: var(--shadow-sm);
 }
 
 .learn-subject-card.active {
@@ -303,8 +301,6 @@
 
 .beyond-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
 }
 
 .beyond-card.active {
@@ -506,8 +502,6 @@
 
 .learn-resource-card:hover {
   transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
 }
 
 .learn-resource-top {
@@ -708,8 +702,9 @@
 }
 
 .learn-star {
-  padding: 0 2px;
+  padding: 2px 3px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--border-strong);
   font-size: 20px;

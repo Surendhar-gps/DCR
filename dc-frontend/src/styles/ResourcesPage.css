@@ -103,7 +103,6 @@
 
 .resources-filter-button:hover,
 .resources-filter-button.is-open {
-  border-color: var(--accent);
   background: var(--surface-hover);
 }
 
@@ -235,8 +234,6 @@
 
 .resource-card:hover {
   transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
 }
 
 .resource-card-top {

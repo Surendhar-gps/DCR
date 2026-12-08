@@ -114,7 +114,6 @@
 }
 
 .upload-scope-option:hover {
-  border-color: var(--accent);
   background: var(--surface-hover);
 }
 

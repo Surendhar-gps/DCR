@@ -11,8 +11,23 @@
   box-shadow: var(--shadow-sm);
 }
 
-.app-shell .main .quick-card:hover {
-  border-color: var(--accent);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+.app-shell .main .quick-card:focus-visible {
+  border-color: var(--hover-border);
+  box-shadow: var(--hover-ring);
+}
+
+@media (hover: hover) {
+  .app-shell .main .quick-card:hover {
+    border-color: var(--hover-border);
+    background: var(--surface);
+    box-shadow: var(--hover-ring);
+  }
+}
+
+@media (hover: none) {
+  .app-shell .main .quick-card:active {
+    border-color: var(--hover-border);
+    box-shadow: var(--hover-ring);
+    transform: scale(0.985);
+  }
 }

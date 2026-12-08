@@ -52,12 +52,6 @@
   border-radius: var(--radius-md);
   background: var(--surface);
   cursor: default;
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-
-.notifications-list li:hover {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-sm);
 }
 
 .notifications-list li.unread {

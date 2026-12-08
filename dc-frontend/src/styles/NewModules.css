@@ -64,7 +64,6 @@
 
 .dc-btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
-  box-shadow: var(--shadow-md);
 }
 
 .dc-btn-primary:disabled {
@@ -93,7 +92,6 @@
 
 .dc-btn-secondary:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
 .dc-btn-danger {
@@ -942,8 +940,6 @@
 
 .ai-starter-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
 }
 
 .ai-starter-card strong {
@@ -1220,7 +1216,6 @@
 }
 
 .group-list-item:hover {
-  border-color: var(--accent);
   background: var(--surface-hover);
 }
 

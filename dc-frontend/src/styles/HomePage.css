@@ -69,8 +69,6 @@
 
 .quick-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
 }
 
 .quick-icon {
