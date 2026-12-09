@@ -391,8 +391,7 @@ public class GroupService {
             }
         }
 
-        String token = saved.isPrivateGroup() ? issueAccessToken(creator, saved) : null;
-        return buildGroupDetail(creator, saved, token);
+        return buildGroupDetail(creator, saved, null);
     }
 
     private boolean addMemberIfMissing(Long groupId, Long userId) {

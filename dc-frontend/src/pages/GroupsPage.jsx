@@ -18,6 +18,7 @@ import {
   unlockPrivateGroup,
   setGroupPrivacy,
   clearGroupAccessToken,
+  clearAllGroupAccessTokens,
   uploadGroupBanner,
   resetGroupBanner,
   joinGroupByCode,
@@ -229,11 +230,11 @@ export default function GroupsPage() {
       setAllUsers(Array.isArray(userList) ? userList : []);
 
       setSelectedGroupId((prev) => {
+        if (prev && list.some((g) => g.id === prev)) return prev;
         if (requestedGroupParam) {
           const parsed = Number(requestedGroupParam);
           if (list.some((g) => g.id === parsed)) return parsed;
         }
-        if (prev && list.some((g) => g.id === prev)) return prev;
         return list[0]?.id || null;
       });
       return list;
@@ -308,6 +309,16 @@ export default function GroupsPage() {
     },
     [openUnlockPrompt, selectedGroupId, detail?.name]
   );
+
+  useEffect(() => {
+    clearAllGroupAccessTokens();
+    const onPageHide = () => clearAllGroupAccessTokens();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      clearAllGroupAccessTokens();
+    };
+  }, []);
 
   useEffect(() => {
     loadListAndUsers();
@@ -400,8 +411,21 @@ export default function GroupsPage() {
   }
 
   function handleSelectGroupCard(g) {
+    if (requestedGroupParam) {
+      navigate('/groups', { replace: true });
+    }
+    if (selectedGroupId && selectedGroupId !== g.id) {
+      clearGroupAccessToken(selectedGroupId);
+      setGroups((prev) =>
+        prev.map((item) =>
+          item.id === selectedGroupId && item.privateGroup
+            ? { ...item, locked: true, memberCount: null, taskCount: null, inviteCode: null, description: null }
+            : item
+        )
+      );
+    }
     setSelectedGroupId(g.id);
-    if (g.privateGroup && g.locked) {
+    if (g.privateGroup && (g.locked || selectedGroupId !== g.id)) {
       setDetail(null);
       setLockedGroupMeta({ id: g.id, name: g.name });
       openUnlockPrompt({
@@ -516,8 +540,20 @@ export default function GroupsPage() {
       toast.success(`Group "${created.name}" created.`);
       await loadListAndUsers({ silent: true });
       setSelectedGroupId(created.id);
-      setDetail(created);
-      setLockedGroupMeta(null);
+      if (created.privateGroup) {
+        clearGroupAccessToken(created.id);
+        setDetail(null);
+        setLockedGroupMeta({ id: created.id, name: created.name });
+        openUnlockPrompt({
+          mode: 'open',
+          groupId: created.id,
+          groupName: created.name,
+          retry: () => loadDetail(created.id, { silent: false, promptOnLock: true }),
+        });
+      } else {
+        setDetail(created);
+        setLockedGroupMeta(null);
+      }
       window.setTimeout(() => {
         detailSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
