@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 
 import {
   login as apiLogin,
+  verifyLoginWithCode as apiVerifyLoginWithCode,
   logout as apiLogout,
   getToken,
   getRefreshToken,
@@ -153,6 +154,18 @@ export function AuthProvider({ children }) {
 
   async function login(credentials) {
     const data = await apiLogin(credentials);
+    if (data?.requiresCode && data?.challengeToken) {
+      return data;
+    }
+    const u = buildUserObject(data);
+    localStorage.setItem(USER_KEY, JSON.stringify(u));
+    setUser(u);
+    markSessionUnlocked();
+    return u;
+  }
+
+  async function verifyLoginWithCode(challengeToken, code) {
+    const data = await apiVerifyLoginWithCode(challengeToken, code);
     const u = buildUserObject(data);
     localStorage.setItem(USER_KEY, JSON.stringify(u));
     setUser(u);
@@ -214,6 +227,7 @@ export function AuthProvider({ children }) {
         authLoading,
         isUnlocked,
         login,
+        verifyLoginWithCode,
         completeRegistration,
         unlockSession,
         updateUser,

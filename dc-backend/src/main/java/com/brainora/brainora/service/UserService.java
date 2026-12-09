@@ -234,6 +234,41 @@ public class UserService {
         throw new IllegalArgumentException("Verification code step is required to complete registration.");
     }
 
+    public Map<String, Object> startLogin(LoginRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw new BadCredentialsException("Invalid email or password");
+        }
+
+        String challengeToken = jwtUtil.generateLoginChallengeToken(user.getEmail(), 5 * 60 * 1000L);
+        return Map.of(
+                "requiresCode", true,
+                "challengeToken", challengeToken,
+                "name", user.getName() != null ? user.getName() : "",
+                "email", user.getEmail()
+        );
+    }
+
+    public LoginResponse verifyLoginWithCode(String challengeToken, String code) {
+        String email = jwtUtil.parseLoginChallengeEmail(challengeToken);
+        if (email == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Login session expired. Please enter your email and password again."
+            );
+        }
+
+        verifyLoginCode(email, code);
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+        return txTemplate.execute(s -> issueSessionTokens(user));
+    }
+
     public LoginResponse login(LoginRequest request) {
         String email = request.getEmail().trim().toLowerCase();
 
@@ -304,7 +339,7 @@ public class UserService {
             long mins = Math.max(1, Duration.between(now, user.getLoginCodeLockedUntil()).toMinutes() + 1);
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
-                    "Too many incorrect login code attempts. Wait " + mins + " minute(s) or use Forgot code."
+                    "Too many incorrect login code attempts. Wait " + mins + " minute(s)."
             );
         }
 
@@ -335,7 +370,7 @@ public class UserService {
             if (remaining <= 0) {
                 throw new ResponseStatusException(
                         HttpStatus.TOO_MANY_REQUESTS,
-                        "Too many incorrect login code attempts. Wait " + LOCKOUT_MINUTES + " minutes or use Forgot code."
+                        "Too many incorrect login code attempts. Wait " + LOCKOUT_MINUTES + " minutes."
                 );
             }
             throw new BadCredentialsException(

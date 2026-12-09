@@ -316,6 +316,18 @@ export async function login(credentials) {
     body: credentials,
   });
 
+  if (data?.token && !data?.requiresCode) {
+    saveSession(data);
+  }
+  return data;
+}
+
+export async function verifyLoginWithCode(challengeToken, code) {
+  const data = await request('/api/auth/login/verify', {
+    method: 'POST',
+    body: { challengeToken, code },
+  });
+
   saveSession(data);
   return data;
 }

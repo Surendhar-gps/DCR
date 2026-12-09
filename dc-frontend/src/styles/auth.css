@@ -156,6 +156,23 @@
   cursor: not-allowed;
 }
 
+.auth-back-link {
+  margin-top: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+.auth-back-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
 .auth-page .error,
 .auth-page .success {
   margin-top: 12px;

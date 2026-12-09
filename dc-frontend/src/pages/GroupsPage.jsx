@@ -1627,7 +1627,7 @@ export default function GroupsPage() {
               navigate('/login', { replace: true });
             }}
           >
-            Forgot code? Log out and sign in with password
+            Switch account / Log out
           </button>
         </div>
       </Modal>

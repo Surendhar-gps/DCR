@@ -34,6 +34,12 @@ public class AuthController {
     public record UnlockRequest(@NotBlank(message = "Login code is required") String code) {
     }
 
+    public record LoginVerifyRequest(
+            @NotBlank(message = "Login challenge is required") String challengeToken,
+            @NotBlank(message = "Login code is required") String code
+    ) {
+    }
+
     private final UserService userService;
 
     public AuthController(UserService userService) {
@@ -68,8 +74,13 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(userService.login(request));
+    public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(userService.startLogin(request));
+    }
+
+    @PostMapping("/login/verify")
+    public ResponseEntity<LoginResponse> verifyLogin(@Valid @RequestBody LoginVerifyRequest request) {
+        return ResponseEntity.ok(userService.verifyLoginWithCode(request.challengeToken(), request.code()));
     }
 
     @PostMapping("/refresh")

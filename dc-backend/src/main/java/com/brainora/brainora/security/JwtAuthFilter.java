@@ -45,6 +45,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                 Claims claims = jwtUtil.parseToken(token);
 
+                if (claims.get("purpose", String.class) != null) {
+                    throw new IllegalArgumentException("Special-purpose token cannot be used for API auth");
+                }
+
                 String email = claims.getSubject();
                 String role = claims.get("role", String.class);
 

@@ -88,6 +88,33 @@ public class JwtUtil {
         }
     }
 
+    public String generateLoginChallengeToken(String email, long ttlMs) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(email)
+                .claim("purpose", "LOGIN_CHALLENGE")
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlMs))
+                .signWith(key)
+                .compact();
+    }
+
+    public String parseLoginChallengeEmail(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        try {
+            Claims claims = parseToken(token.trim());
+            if (!"LOGIN_CHALLENGE".equals(claims.get("purpose", String.class))) {
+                return null;
+            }
+            String email = claims.getSubject();
+            return (email == null || email.isBlank()) ? null : email.trim().toLowerCase();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(key)

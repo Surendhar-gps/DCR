@@ -116,7 +116,7 @@ export default function AppLockScreen() {
 
         <div className="app-lock-forgot">
           <button type="button" className="app-lock-forgot-btn" onClick={handleForgotCode}>
-            Forgot code? Log out and sign in with password
+            Switch account / Log out
           </button>
         </div>
       </main>
