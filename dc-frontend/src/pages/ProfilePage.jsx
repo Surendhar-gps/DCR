@@ -1,14 +1,39 @@
-import { useMemo, useRef, useState } from 'react';
-import { ShieldCheck, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Mail, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useResources } from '../context/ResourceContext';
 import { useToast } from '../context/ToastContext';
-import { changeLoginCode, resolveResourceUrl } from '../services/api';
+import Avatar from '../components/Avatar';
+import AvatarCropModal from '../components/AvatarCropModal';
+import {
+  changeLoginCode,
+  clearAvatarBlobCache,
+  deleteUserAvatar,
+  getVapidPublicKey,
+  resolveResourceUrl,
+  sendTestEmail,
+  sendTestPush,
+  subscribeWebPush,
+  unsubscribeWebPush,
+  updateMyProfile,
+  uploadUserAvatar,
+} from '../services/api';
 import '../styles/ProfilePage.css';
 
 function formatDate(value) {
   if (!value) return '—';
   return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    out[i] = raw.charCodeAt(i);
+  }
+  return out;
 }
 
 export default function ProfilePage() {
@@ -19,13 +44,21 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [mobile, setMobile] = useState(user?.mobile || '');
-  const [profileImage, setProfileImage] = useState(user?.profileImage || '');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [imageError, setImageError] = useState('');
+  const [cropSrc, setCropSrc] = useState('');
   const [search, setSearch] = useState('');
+
   const [secForm, setSecForm] = useState({ currentCode: '', password: '', newCode: '', confirmNewCode: '' });
   const [secSaving, setSecSaving] = useState(false);
   const [secError, setSecError] = useState('');
   const [secSuccess, setSecSuccess] = useState('');
+
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushConfigured, setPushConfigured] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [testEmailBusy, setTestEmailBusy] = useState(false);
 
   const displayName = user?.name?.trim() || 'D-Office User';
   const instituteName =
@@ -34,7 +67,31 @@ export default function ProfilePage() {
     user?.college ||
     user?.collegeName ||
     '';
-  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('') || 'U';
+
+  useEffect(() => {
+    let active = true;
+    async function initPushState() {
+      const supported =
+        typeof window !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        'PushManager' in window &&
+        'Notification' in window;
+      if (active) setPushSupported(supported);
+      if (!supported) return;
+
+      try {
+        const keyInfo = await getVapidPublicKey();
+        if (active) setPushConfigured(Boolean(keyInfo?.configured && keyInfo?.publicKey));
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (active) setPushEnabled(Boolean(sub));
+      } catch {
+        // Ignore transient checks
+      }
+    }
+    initPushState();
+    return () => { active = false; };
+  }, []);
 
   const visibleUploads = useMemo(() => myUploads.filter((item) => {
     const query = search.trim().toLowerCase();
@@ -49,36 +106,145 @@ export default function ProfilePage() {
   function startEditing() {
     setName(user?.name || '');
     setMobile(user?.mobile || '');
-    setProfileImage(user?.profileImage || '');
     setImageError('');
     setEditing(true);
   }
 
   function choosePhoto(event) {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setImageError('Choose an image file.');
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setImageError('Choose a PNG, JPG, or WEBP image.');
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setImageError('Please choose an image smaller than 2 MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError('Please choose an image smaller than 5 MB.');
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => { setProfileImage(String(reader.result)); setImageError(''); };
+    reader.onload = () => {
+      setImageError('');
+      setCropSrc(String(reader.result));
+    };
     reader.readAsDataURL(file);
   }
 
-  function saveProfile(event) {
+  async function handleSaveCroppedPhoto(croppedFile) {
+    const res = await uploadUserAvatar(croppedFile);
+    clearAvatarBlobCache();
+    updateUser({ profileImage: res.avatarUrl || '' });
+    setCropSrc('');
+    toast.success('Profile photo updated.');
+  }
+
+  async function handleRemovePhoto() {
+    try {
+      setImageError('');
+      await deleteUserAvatar();
+      clearAvatarBlobCache();
+      updateUser({ profileImage: '' });
+      toast.success('Profile photo removed.');
+    } catch (err) {
+      setImageError(err.message || 'Unable to remove profile photo.');
+    }
+  }
+
+  async function saveProfile(event) {
     event.preventDefault();
     if (!name.trim()) return;
     if (mobile && !/^[0-9+()\-\s]{7,16}$/.test(mobile.trim())) {
       setImageError('Enter a valid mobile number.');
       return;
     }
-    updateUser({ name: name.trim(), mobile: mobile.trim(), profileImage });
-    setEditing(false);
+    setSavingProfile(true);
+    try {
+      const updated = await updateMyProfile({ name: name.trim(), mobile: mobile.trim() });
+      updateUser({
+        name: updated?.name || name.trim(),
+        mobile: updated?.mobile ?? mobile.trim(),
+      });
+      setEditing(false);
+      toast.success('Profile saved.');
+    } catch (err) {
+      setImageError(err.message || 'Could not update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleTogglePush() {
+    if (!pushSupported) {
+      toast.error('Web Push is not supported in this browser.');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await unsubscribeWebPush(existing.endpoint);
+        await existing.unsubscribe();
+        setPushEnabled(false);
+        toast.success('Phone & browser push notifications disabled.');
+      } else {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          toast.error('Please allow notifications in your browser settings.');
+          return;
+        }
+        const keyInfo = await getVapidPublicKey();
+        if (!keyInfo?.configured || !keyInfo?.publicKey) {
+          setPushConfigured(false);
+          toast.error('Web Push VAPID keys are not configured on the backend yet.');
+          return;
+        }
+        const subscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyInfo.publicKey),
+        });
+        await subscribeWebPush(subscription.toJSON());
+        setPushEnabled(true);
+        toast.success('Notifications enabled! You will now receive reminders and updates even when closed.');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Unable to update notification settings.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleSendTestPush() {
+    setPushBusy(true);
+    try {
+      const res = await sendTestPush();
+      if ((res?.sentCount || 0) > 0) {
+        toast.success(`Test push sent to ${res.sentCount} subscription(s).`);
+      } else {
+        toast.error('No active push subscriptions found for this device.');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Test push failed.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleSendTestEmail() {
+    setTestEmailBusy(true);
+    try {
+      const res = await sendTestEmail();
+      if (res?.sent) {
+        toast.success(`Test email sent via ${res.provider}!`);
+      } else {
+        toast.error(res?.message || 'Test email could not be sent.');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Unable to send test email.');
+    } finally {
+      setTestEmailBusy(false);
+    }
   }
 
   async function openResource(item, action = 'preview') {
@@ -141,16 +307,12 @@ export default function ProfilePage() {
     <main className="profile-page">
       <header className="profile-heading">
         <h1>My Profile</h1>
-        <p>View and manage your profile information and your uploaded resources.</p>
+        <p>View and manage your profile photo, alerts, security, and uploaded resources.</p>
       </header>
 
       <section className="profile-summary-card">
         <div className="profile-summary-avatar-wrap">
-          {user?.profileImage ? (
-            <img className="profile-summary-avatar" src={user.profileImage} alt={`${displayName} profile`} />
-          ) : (
-            <div className="profile-summary-avatar profile-summary-initials">{initials}</div>
-          )}
+          <Avatar src={user?.profileImage} name={displayName} size={84} />
         </div>
         <div className="profile-summary-divider" />
         <div className="profile-summary-info">
@@ -167,13 +329,31 @@ export default function ProfilePage() {
       {editing && (
         <div className="profile-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(false); }}>
           <form className="profile-edit-modal" onSubmit={saveProfile}>
-            <div className="profile-edit-modal-heading"><h2>Edit Profile</h2><button type="button" className="dc-icon-close" onClick={() => setEditing(false)} aria-label="Close"><X size={18} strokeWidth={2.2} /></button></div>
+            <div className="profile-edit-modal-heading">
+              <h2>Edit Profile</h2>
+              <button type="button" className="dc-icon-close" onClick={() => setEditing(false)} aria-label="Close">
+                <X size={18} strokeWidth={2.2} />
+              </button>
+            </div>
             <div className="profile-photo-editor">
-              {profileImage ? <img src={profileImage} alt="Profile preview" /> : <div className="profile-photo-placeholder">{initials}</div>}
-              <div><button type="button" className="profile-secondary-button" onClick={() => imageInput.current?.click()}>Change photo</button>
-                {profileImage && <button type="button" className="profile-text-button" onClick={() => setProfileImage('')}>Remove photo</button>}
-                <small>JPG, PNG or WEBP · Max 2 MB</small>
-                <input ref={imageInput} type="file" accept="image/*" hidden onChange={choosePhoto} />
+              <Avatar src={user?.profileImage} name={displayName} size={64} />
+              <div>
+                <button type="button" className="profile-secondary-button" onClick={() => imageInput.current?.click()}>
+                  Change photo
+                </button>
+                {user?.profileImage && (
+                  <button type="button" className="profile-text-button" onClick={handleRemovePhoto}>
+                    Remove photo
+                  </button>
+                )}
+                <small>JPG, PNG or WEBP · Max 5 MB · Crop, zoom &amp; rotate</small>
+                <input
+                  ref={imageInput}
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={choosePhoto}
+                />
               </div>
             </div>
             <label className="profile-edit-field">Full name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} /></label>
@@ -181,10 +361,86 @@ export default function ProfilePage() {
             <label className="profile-edit-field">College email<input value={user?.email || ''} readOnly /></label>
             <label className="profile-edit-field">Institute / college<input value={instituteName || 'Not provided'} readOnly /></label>
             {imageError && <p className="profile-edit-error">{imageError}</p>}
-            <div className="profile-edit-actions"><button type="button" className="profile-secondary-button" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="profile-save-button">Save changes</button></div>
+            <div className="profile-edit-actions">
+              <button type="button" className="profile-secondary-button" onClick={() => setEditing(false)}>Cancel</button>
+              <button type="submit" className="profile-save-button" disabled={savingProfile}>
+                {savingProfile ? 'Saving...' : 'Save changes'}
+              </button>
+            </div>
           </form>
         </div>
       )}
+
+      {cropSrc && (
+        <AvatarCropModal
+          imageSrc={cropSrc}
+          onCancel={() => setCropSrc('')}
+          onSave={handleSaveCroppedPhoto}
+        />
+      )}
+
+      <section className="profile-security-card" aria-labelledby="profile-push-title">
+        <div className="profile-security-header">
+          <div className="profile-security-icon" aria-hidden="true">
+            <BellRing size={20} />
+          </div>
+          <div>
+            <h2 id="profile-push-title">Phone &amp; Push Notifications</h2>
+            <p>
+              Receive alerts when a reminder is due, a task is assigned, or you are added to a group — even when the app is closed.
+            </p>
+          </div>
+        </div>
+
+        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+          On iPhone / iPad Safari, install D-Office to your Home Screen first (Share → Add to Home Screen), then enable notifications here.
+        </p>
+
+        <div className="profile-security-actions" style={{ marginTop: 0 }}>
+          <button
+            type="button"
+            className={pushEnabled ? 'profile-secondary-button' : 'profile-save-button'}
+            onClick={handleTogglePush}
+            disabled={pushBusy || !pushSupported}
+          >
+            {pushBusy
+              ? 'Updating...'
+              : pushEnabled
+                ? 'Disable notifications'
+                : 'Enable notifications'}
+          </button>
+
+          {pushEnabled && (
+            <button
+              type="button"
+              className="profile-secondary-button"
+              onClick={handleSendTestPush}
+              disabled={pushBusy}
+            >
+              Send test push
+            </button>
+          )}
+
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className="profile-secondary-button"
+              onClick={handleSendTestEmail}
+              disabled={testEmailBusy}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <Mail size={15} />
+              <span>{testEmailBusy ? 'Sending...' : 'Send test email'}</span>
+            </button>
+          )}
+        </div>
+
+        {!pushConfigured && (
+          <p className="profile-edit-error" style={{ marginTop: 10 }}>
+            Web Push VAPID keys are not set on the backend yet.
+          </p>
+        )}
+      </section>
 
       <section className="profile-security-card" aria-labelledby="profile-security-title">
         <div className="profile-security-header">

@@ -270,7 +270,9 @@ public class UserService {
                     user.getName(),
                     user.getEmail(),
                     user.getRole().name(),
-                    user.getCampus()
+                    user.getCampus(),
+                    user.getMobile(),
+                    UserProfileService.buildAvatarUrl(user)
             );
         });
     }
@@ -417,7 +419,9 @@ public class UserService {
                 user.getName(),
                 user.getEmail(),
                 user.getRole().name(),
-                user.getCampus()
+                user.getCampus(),
+                user.getMobile(),
+                UserProfileService.buildAvatarUrl(user)
         );
     }
 

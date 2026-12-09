@@ -41,6 +41,14 @@ public class User {
 
     private LocalDateTime loginCodeLockedUntil;
 
+    @Column(length = 32)
+    private String mobile;
+
+    @Column(length = 80)
+    private String profileImageContentType;
+
+    private Long profileImageVersion = 0L;
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -60,4 +68,10 @@ public class User {
     public void setLoginCodeFailedAttempts(int loginCodeFailedAttempts) { this.loginCodeFailedAttempts = loginCodeFailedAttempts; }
     public LocalDateTime getLoginCodeLockedUntil() { return loginCodeLockedUntil; }
     public void setLoginCodeLockedUntil(LocalDateTime loginCodeLockedUntil) { this.loginCodeLockedUntil = loginCodeLockedUntil; }
+    public String getMobile() { return mobile; }
+    public void setMobile(String mobile) { this.mobile = mobile; }
+    public String getProfileImageContentType() { return profileImageContentType; }
+    public void setProfileImageContentType(String profileImageContentType) { this.profileImageContentType = profileImageContentType; }
+    public long getProfileImageVersion() { return profileImageVersion == null ? 0L : profileImageVersion; }
+    public void setProfileImageVersion(long profileImageVersion) { this.profileImageVersion = profileImageVersion; }
 }

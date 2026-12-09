@@ -390,7 +390,7 @@ public class StudyResourceService {
         String email = resource.getUploader().getEmail();
         String uploaderName = resource.getUploader().getName();
 
-        return new ResourceResponse(
+        ResourceResponse dto = new ResourceResponse(
                 resource.getId(),
                 resource.getTitle(),
                 resource.getOriginalFilename(),
@@ -405,6 +405,8 @@ public class StudyResourceService {
                 email,
                 resource.getUploadedAt()
         );
+        dto.setUploaderAvatarUrl(UserProfileService.buildAvatarUrl(resource.getUploader()));
+        return dto;
     }
 
 

@@ -1,6 +1,9 @@
 package com.brainora.brainora.service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -10,10 +13,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.brainora.brainora.entity.Reminder;
@@ -26,6 +33,10 @@ import com.brainora.brainora.repository.UserRepository;
 @Service
 public class ReminderService {
 
+    private static final Logger log = LoggerFactory.getLogger(ReminderService.class);
+    private static final DateTimeFormatter LOCAL_DISPLAY_FMT =
+            DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+
     public record TaggedResourceView(Long id, String title, String originalFilename) {
     }
 
@@ -34,14 +45,15 @@ public class ReminderService {
             String title,
             String notes,
             List<TaggedResourceView> taggedResources,
-            LocalDateTime remindAt,
-            LocalDateTime nextTriggerAt,
+            Instant remindAt,
+            Instant nextTriggerAt,
             int repeatCount,
             int sentCount,
             int intervalMinutes,
             boolean active,
-            LocalDateTime lastSentAt,
-            LocalDateTime createdAt
+            Instant lastSentAt,
+            Instant createdAt,
+            String timezone
     ) {
     }
 
@@ -50,19 +62,25 @@ public class ReminderService {
     private final StudyResourceRepository resourceRepository;
     private final NotificationService notificationService;
     private final EmailService emailService;
+    private final WebPushService webPushService;
+    private final TransactionTemplate txTemplate;
 
     public ReminderService(
             ReminderRepository reminderRepository,
             UserRepository userRepository,
             StudyResourceRepository resourceRepository,
             NotificationService notificationService,
-            EmailService emailService
+            EmailService emailService,
+            WebPushService webPushService,
+            PlatformTransactionManager transactionManager
     ) {
         this.reminderRepository = reminderRepository;
         this.userRepository = userRepository;
         this.resourceRepository = resourceRepository;
         this.notificationService = notificationService;
         this.emailService = emailService;
+        this.webPushService = webPushService;
+        this.txTemplate = new TransactionTemplate(transactionManager);
     }
 
     private User findUser(String email) {
@@ -83,10 +101,24 @@ public class ReminderService {
             String email,
             String title,
             String notes,
-            LocalDateTime remindAt,
+            LocalDateTime remindAtUtc,
             Integer repeatCount,
             Integer intervalMinutes,
             List<Long> taggedResourceIds
+    ) {
+        return create(email, title, notes, remindAtUtc, repeatCount, intervalMinutes, taggedResourceIds, "Asia/Kolkata");
+    }
+
+    @Transactional
+    public ReminderView create(
+            String email,
+            String title,
+            String notes,
+            LocalDateTime remindAtUtc,
+            Integer repeatCount,
+            Integer intervalMinutes,
+            List<Long> taggedResourceIds,
+            String timezone
     ) {
         User me = findUser(email);
 
@@ -94,23 +126,25 @@ public class ReminderService {
         if (cleanTitle.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reminder title is required");
         }
-        if (remindAt == null) {
+        if (remindAtUtc == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reminder date and time is required");
         }
 
         int repeats = repeatCount == null ? 1 : Math.max(1, Math.min(repeatCount, 50));
         int interval = intervalMinutes == null ? 15 : Math.max(1, Math.min(intervalMinutes, 10080));
+        String resolvedZone = AiDateTimeParser.resolveZone(timezone).getId();
 
         Reminder r = new Reminder();
         r.setUserId(me.getId());
         r.setTitle(cleanTitle);
         r.setNotes(notes == null || notes.isBlank() ? null : notes.trim());
-        r.setRemindAt(remindAt);
-        r.setNextTriggerAt(remindAt);
+        r.setRemindAt(remindAtUtc);
+        r.setNextTriggerAt(remindAtUtc);
         r.setRepeatCount(repeats);
         r.setSentCount(0);
         r.setIntervalMinutes(interval);
         r.setActive(true);
+        r.setTimezone(resolvedZone);
 
         if (taggedResourceIds != null && !taggedResourceIds.isEmpty()) {
             r.setTaggedResourceIds(taggedResourceIds.stream().filter(Objects::nonNull).distinct()
@@ -127,7 +161,7 @@ public class ReminderService {
             Long id,
             String title,
             String notes,
-            LocalDateTime remindAt,
+            LocalDateTime remindAtUtc,
             Integer repeatCount,
             Integer intervalMinutes,
             List<Long> taggedResourceIds
@@ -142,9 +176,9 @@ public class ReminderService {
         if (notes != null) {
             reminder.setNotes(notes.isBlank() ? null : notes.trim());
         }
-        if (remindAt != null) {
-            reminder.setRemindAt(remindAt);
-            reminder.setNextTriggerAt(remindAt);
+        if (remindAtUtc != null) {
+            reminder.setRemindAt(remindAtUtc);
+            reminder.setNextTriggerAt(remindAtUtc);
             reminder.setSentCount(0);
             reminder.setActive(true);
         }
@@ -176,11 +210,10 @@ public class ReminderService {
         reminderRepository.delete(reminder);
     }
 
-    @Scheduled(fixedDelay = 30000)
-    @Transactional
+    @Scheduled(fixedDelay = 15000)
     public void processDueReminders() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Reminder> due = reminderRepository.findByActiveTrueAndNextTriggerAtLessThanEqual(now);
+        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+        List<Reminder> due = reminderRepository.findByActiveTrueAndNextTriggerAtLessThanEqual(nowUtc);
         if (due.isEmpty()) return;
 
         Map<Long, User> users = userRepository.findAllById(
@@ -188,19 +221,40 @@ public class ReminderService {
                 .stream().collect(Collectors.toMap(User::getId, u -> u));
 
         for (Reminder r : due) {
-            if (r.getSentCount() >= r.getRepeatCount()) {
-                r.setActive(false);
-                reminderRepository.save(r);
+            Integer claimedAttempt = txTemplate.execute(status -> {
+                if (r.getSentCount() >= r.getRepeatCount()) {
+                    reminderRepository.claimOccurrence(
+                            r.getId(), r.getSentCount(), r.getSentCount(), nowUtc, false, r.getNextTriggerAt());
+                    return 0;
+                }
+                int nextAttempt = r.getSentCount() + 1;
+                boolean nextActive = nextAttempt < r.getRepeatCount();
+                LocalDateTime nextAt = r.getNextTriggerAt();
+                if (nextActive) {
+                    nextAt = r.getNextTriggerAt().plusMinutes(r.getIntervalMinutes());
+                    while (!nextAt.isAfter(nowUtc)) {
+                        nextAt = nextAt.plusMinutes(r.getIntervalMinutes());
+                    }
+                }
+                int rows = reminderRepository.claimOccurrence(
+                        r.getId(), r.getSentCount(), nextAttempt, nowUtc, nextActive, nextAt);
+                return rows == 1 ? nextAttempt : 0;
+            });
+
+            if (claimedAttempt == null || claimedAttempt <= 0) {
                 continue;
             }
 
-            int nextAttempt = r.getSentCount() + 1;
             User owner = users.get(r.getUserId());
-
-            String msg = "Reminder (" + nextAttempt + "/" + r.getRepeatCount() + "): " + r.getTitle();
+            String formattedLocal = AiDateTimeParser.formatUtc(nowUtc, r.getTimezone(), LOCAL_DISPLAY_FMT);
+            String msg = "Reminder (" + claimedAttempt + "/" + r.getRepeatCount() + ") · "
+                    + formattedLocal + " — " + r.getTitle();
             if (r.getNotes() != null && !r.getNotes().isBlank()) {
                 msg += " — " + r.getNotes();
             }
+
+            log.info("Dispatching reminder id={} attempt={}/{} userId={}",
+                    r.getId(), claimedAttempt, r.getRepeatCount(), r.getUserId());
 
             notificationService.notifyUser(r.getUserId(), "REMINDER", msg, null);
 
@@ -210,25 +264,18 @@ public class ReminderService {
                         owner.getName(),
                         r.getTitle(),
                         r.getNotes(),
-                        nextAttempt,
-                        r.getRepeatCount()
+                        claimedAttempt,
+                        r.getRepeatCount(),
+                        formattedLocal
                 );
             }
 
-            r.setSentCount(nextAttempt);
-            r.setLastSentAt(now);
-
-            if (nextAttempt >= r.getRepeatCount()) {
-                r.setActive(false);
-            } else {
-                LocalDateTime next = r.getNextTriggerAt().plusMinutes(r.getIntervalMinutes());
-                while (!next.isAfter(now)) {
-                    next = next.plusMinutes(r.getIntervalMinutes());
-                }
-                r.setNextTriggerAt(next);
-            }
-
-            reminderRepository.save(r);
+            webPushService.sendToUser(
+                    r.getUserId(),
+                    "Reminder: " + r.getTitle(),
+                    msg,
+                    "/reminders"
+            );
         }
     }
 
@@ -276,14 +323,15 @@ public class ReminderService {
                 r.getTitle(),
                 r.getNotes(),
                 tags,
-                r.getRemindAt(),
-                r.getNextTriggerAt(),
+                AiDateTimeParser.toUtcInstant(r.getRemindAt()),
+                AiDateTimeParser.toUtcInstant(r.getNextTriggerAt()),
                 r.getRepeatCount(),
                 r.getSentCount(),
                 r.getIntervalMinutes(),
                 r.isActive(),
-                r.getLastSentAt(),
-                r.getCreatedAt()
+                AiDateTimeParser.toUtcInstant(r.getLastSentAt()),
+                AiDateTimeParser.toUtcInstant(r.getCreatedAt()),
+                r.getTimezone() == null ? "Asia/Kolkata" : r.getTimezone()
         );
     }
 }

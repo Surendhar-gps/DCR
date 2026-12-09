@@ -16,6 +16,7 @@ public class ResourceResponse {
     private String description;
     private String uploaderName;
     private String uploaderEmail;
+    private String uploaderAvatarUrl;
     private LocalDateTime uploadedAt;
 
     // false when the file is missing on the server ("Resource unavailable")
@@ -66,6 +67,8 @@ public class ResourceResponse {
     public String getDescription() { return description; }
     public String getUploaderName() { return uploaderName; }
     public String getUploaderEmail() { return uploaderEmail; }
+    public String getUploaderAvatarUrl() { return uploaderAvatarUrl; }
+    public void setUploaderAvatarUrl(String uploaderAvatarUrl) { this.uploaderAvatarUrl = uploaderAvatarUrl; }
     public LocalDateTime getUploadedAt() { return uploadedAt; }
     public boolean isAvailable() { return available; }
 

@@ -327,7 +327,7 @@ public class AiToolsService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.id());
                     m.put("title", r.title());
-                    m.put("remindAt", r.remindAt().format(DISPLAY_DT));
+                    m.put("remindAt", AiDateTimeParser.formatUtc(r.remindAt(), r.timezone(), DISPLAY_DT));
                     m.put("repeatCount", r.repeatCount());
                     m.put("intervalMinutes", r.intervalMinutes());
                     m.put("active", r.active());
@@ -362,8 +362,8 @@ public class AiToolsService {
         if (title.isEmpty()) {
             return clarify("What would you like me to remind you about?");
         }
-        Optional<LocalDateTime> parsedWhen = AiDateTimeParser.parseDateTime(remindAtText, timezone);
-        if (parsedWhen.isEmpty()) {
+        Optional<LocalDateTime> parsedWhenUtc = AiDateTimeParser.parseDateTimeUtc(remindAtText, timezone);
+        if (parsedWhenUtc.isEmpty()) {
             return clarify("What date and time should I set the reminder for?");
         }
 
@@ -383,21 +383,23 @@ public class AiToolsService {
                 userEmail,
                 title,
                 strOrNull(args.get("notes")),
-                parsedWhen.get(),
+                parsedWhenUtc.get(),
                 repeatCount,
                 intervalMinutes,
-                resMatch.resourceIds
+                resMatch.resourceIds,
+                timezone
         );
         rateLimiterService.logAction(userEmail, "create_reminder", Map.of("id", created.id(), "title", created.title(), "repeatCount", repeatCount), "SUCCESS");
 
+        String formattedWhen = AiDateTimeParser.formatUtc(created.remindAt(), timezone, DISPLAY_DT);
         Map<String, Object> card = new LinkedHashMap<>();
         card.put("type", "REMINDER_CREATED");
         card.put("title", created.title());
-        card.put("summary", "Reminder set for " + created.remindAt().format(DISPLAY_DT)
+        card.put("summary", "Reminder set for " + formattedWhen
                 + (created.repeatCount() > 1 ? " · " + created.repeatCount() + " times every " + created.intervalMinutes() + " min" : " · Single reminder"));
         card.put("link", "/reminders");
         card.put("undoId", created.id());
-        card.put("reminder", toReminderMap(created));
+        card.put("reminder", toReminderMap(created, timezone));
 
         return new ToolInvocationOutcome(
                 Map.of("ok", true, "reminder", card.get("reminder"), "summary", card.get("summary")),
@@ -411,14 +413,14 @@ public class AiToolsService {
         if (match.clarifyMessage != null) return clarify(match.clarifyMessage);
         ReminderService.ReminderView existing = match.reminder;
 
-        LocalDateTime newWhen = existing.remindAt();
+        Instant newWhenInstant = existing.remindAt();
         String newWhenText = str(args.get("newRemindAtText"));
         if (!newWhenText.isEmpty()) {
-            Optional<LocalDateTime> parsed = AiDateTimeParser.parseDateTime(newWhenText, timezone);
-            if (parsed.isEmpty()) {
+            Optional<LocalDateTime> parsedUtc = AiDateTimeParser.parseDateTimeUtc(newWhenText, timezone);
+            if (parsedUtc.isEmpty()) {
                 return clarify("What new date and time should I move \"" + existing.title() + "\" to?");
             }
-            newWhen = parsed.get();
+            newWhenInstant = AiDateTimeParser.toUtcInstant(parsedUtc.get());
         }
 
         String newTitle = str(args.get("newTitle")).isEmpty() ? existing.title() : str(args.get("newTitle"));
@@ -429,24 +431,27 @@ public class AiToolsService {
                 ? Math.max(1, Math.min(intOrDefault(args.get("newIntervalMinutes"), existing.intervalMinutes()), 10080))
                 : existing.intervalMinutes();
 
+        String newWhenDisplay = AiDateTimeParser.formatUtc(newWhenInstant, timezone, DISPLAY_DT);
+        String origDisplay = AiDateTimeParser.formatUtc(existing.remindAt(), timezone, DISPLAY_DT);
+
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("reminderId", existing.id());
         payload.put("title", newTitle);
-        payload.put("remindAt", newWhen.toString());
+        payload.put("remindAt", newWhenInstant.toString());
         payload.put("repeatCount", newRepeats);
         payload.put("intervalMinutes", newInterval);
 
         Map<String, Object> details = new LinkedHashMap<>();
-        details.put("Original", existing.title() + " (" + existing.remindAt().format(DISPLAY_DT) + ")");
+        details.put("Original", existing.title() + " (" + origDisplay + ")");
         details.put("New Title", newTitle);
-        details.put("New Date & Time", newWhen.format(DISPLAY_DT));
+        details.put("New Date & Time", newWhenDisplay);
         details.put("Repeats", newRepeats == 1 ? "Once" : newRepeats + " times every " + newInterval + " min");
 
         return createPendingConfirmation(
                 userEmail,
                 "update_reminder",
                 "Update Reminder",
-                "Move or edit \"" + existing.title() + "\" to " + newWhen.format(DISPLAY_DT),
+                "Move or edit \"" + existing.title() + "\" to " + newWhenDisplay,
                 timezone,
                 payload,
                 details,
@@ -462,7 +467,7 @@ public class AiToolsService {
         Map<String, Object> payload = Map.of("reminderId", existing.id(), "title", existing.title());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("Reminder", existing.title());
-        details.put("Scheduled", existing.remindAt().format(DISPLAY_DT));
+        details.put("Scheduled", AiDateTimeParser.formatUtc(existing.remindAt(), timezone, DISPLAY_DT));
 
         return createPendingConfirmation(
                 userEmail,
@@ -798,9 +803,9 @@ public class AiToolsService {
         Long id = longVal(payload.get("reminderId"));
         String title = str(payload.get("title"));
         String remindAtRaw = str(payload.get("remindAt"));
-        LocalDateTime remindAt = remindAtRaw.isEmpty()
+        LocalDateTime remindAtUtc = remindAtRaw.isEmpty()
                 ? null
-                : AiDateTimeParser.parseDateTime(remindAtRaw, timezone).orElse(null);
+                : AiDateTimeParser.parseDateTimeUtc(remindAtRaw, timezone).orElse(null);
         Integer repeatCount = payload.get("repeatCount") == null ? null : intOrDefault(payload.get("repeatCount"), 1);
         Integer intervalMinutes = payload.get("intervalMinutes") == null ? null : intOrDefault(payload.get("intervalMinutes"), 15);
 
@@ -809,7 +814,7 @@ public class AiToolsService {
                 id,
                 title.isEmpty() ? null : title,
                 null,
-                remindAt,
+                remindAtUtc,
                 repeatCount,
                 intervalMinutes,
                 null
@@ -817,10 +822,10 @@ public class AiToolsService {
         Map<String, Object> card = new LinkedHashMap<>();
         card.put("type", "REMINDER_UPDATED");
         card.put("title", updated.title());
-        card.put("summary", "Updated for " + updated.remindAt().format(DISPLAY_DT));
+        card.put("summary", "Updated for " + AiDateTimeParser.formatUtc(updated.remindAt(), timezone, DISPLAY_DT));
         card.put("link", "/reminders");
         card.put("undoId", updated.id());
-        card.put("reminder", toReminderMap(updated));
+        card.put("reminder", toReminderMap(updated, timezone));
         return card;
     }
 
@@ -852,7 +857,7 @@ public class AiToolsService {
                 "title", updated.title(),
                 "summary", "Resources attached to \"" + updated.title() + "\".",
                 "link", "/reminders",
-                "reminder", toReminderMap(updated)
+                "reminder", toReminderMap(updated, updated.timezone())
         );
     }
 
@@ -1094,12 +1099,12 @@ public class AiToolsService {
         return map;
     }
 
-    private static Map<String, Object> toReminderMap(ReminderService.ReminderView r) {
+    private static Map<String, Object> toReminderMap(ReminderService.ReminderView r, String timezone) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", r.id());
         map.put("title", r.title());
         map.put("remindAt", r.remindAt().toString());
-        map.put("displayWhen", r.remindAt().format(DISPLAY_DT));
+        map.put("displayWhen", AiDateTimeParser.formatUtc(r.remindAt(), timezone, DISPLAY_DT));
         map.put("repeatCount", r.repeatCount());
         map.put("intervalMinutes", r.intervalMinutes());
         map.put("taggedResources", r.taggedResources());

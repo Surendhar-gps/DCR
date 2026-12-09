@@ -100,6 +100,7 @@ async function request(endpoint, options = {}) {
     auth = false,
     headers = {},
     body,
+    timeoutMs = 60000,
     _retried = false,
     ...fetchOptions
   } = options;
@@ -122,10 +123,17 @@ async function request(endpoint, options = {}) {
     requestHeaders['Content-Type'] = 'application/json';
   }
 
+  const controller = new AbortController();
+  const timerId = timeoutMs > 0 ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  if (fetchOptions.signal) {
+    fetchOptions.signal.addEventListener?.('abort', () => controller.abort(), { once: true });
+  }
+
   let response;
   try {
     response = await fetch(`${API_URL}${endpoint}`, {
       ...fetchOptions,
+      signal: controller.signal,
       headers: requestHeaders,
       body:
         body === undefined
@@ -135,10 +143,15 @@ async function request(endpoint, options = {}) {
             : JSON.stringify(body),
     });
   } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('Server request timed out. If the host is waking up, please wait a moment and try again.');
+    }
     console.error('API connection error:', error);
     throw new Error(
       `Cannot connect to backend at ${API_URL}. Check whether Spring Boot is running and CORS is configured.`
     );
+  } finally {
+    if (timerId) window.clearTimeout(timerId);
   }
 
   const text = await response.text();
@@ -245,6 +258,7 @@ export function unlockAppWithCode(code) {
     method: 'POST',
     body: { code },
     auth: true,
+    timeoutMs: 65000,
   });
 }
 
@@ -870,7 +884,10 @@ export function createReminder(payload) {
   return request('/api/reminders', {
     method: 'POST',
     auth: true,
-    body: payload,
+    body: {
+      ...payload,
+      timezone: payload?.timezone || browserTimezone(),
+    },
   });
 }
 
@@ -878,13 +895,129 @@ export function updateReminder(id, payload) {
   return request(`/api/reminders/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     auth: true,
-    body: payload,
+    body: {
+      ...payload,
+      timezone: payload?.timezone || browserTimezone(),
+    },
   });
 }
 
 export function deleteReminder(id) {
   return request(`/api/reminders/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    auth: true,
+  });
+}
+
+// ==========================================
+// PROFILE, AVATAR & NOTIFICATIONS / WEB PUSH
+// ==========================================
+
+const avatarBlobCache = new Map();
+
+export function clearAvatarBlobCache() {
+  for (const entry of avatarBlobCache.values()) {
+    if (entry?.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+  }
+  avatarBlobCache.clear();
+}
+
+export function fetchAuthorizedAvatarUrl(avatarPath) {
+  if (!avatarPath) return Promise.resolve('');
+  if (avatarPath.startsWith('data:') || avatarPath.startsWith('blob:')) {
+    return Promise.resolve(avatarPath);
+  }
+  const fullUrl = avatarPath.startsWith('http') ? avatarPath : `${API_URL}${avatarPath}`;
+  const cached = avatarBlobCache.get(fullUrl);
+  if (cached?.objectUrl) return Promise.resolve(cached.objectUrl);
+  if (cached?.promise) return cached.promise;
+
+  const promise = (async () => {
+    const token = getToken();
+    if (!token) return '';
+    let res = await fetch(fullUrl, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 401 && getRefreshToken()) {
+      const refreshed = await tryRefreshAccessToken();
+      if (refreshed?.token) {
+        res = await fetch(fullUrl, { headers: { Authorization: `Bearer ${refreshed.token}` } });
+      }
+    }
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    avatarBlobCache.set(fullUrl, { objectUrl });
+    return objectUrl;
+  })().catch(() => {
+    avatarBlobCache.delete(fullUrl);
+    return '';
+  });
+
+  avatarBlobCache.set(fullUrl, { promise });
+  return promise;
+}
+
+export function getMyProfile() {
+  return request('/api/users/me', { method: 'GET', auth: true });
+}
+
+export function updateMyProfile({ name, mobile }) {
+  return request('/api/users/me', {
+    method: 'PUT',
+    auth: true,
+    body: { name, mobile },
+  });
+}
+
+export function uploadUserAvatar(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request('/api/users/me/avatar', {
+    method: 'POST',
+    auth: true,
+    body: formData,
+  });
+}
+
+export function deleteUserAvatar() {
+  return request('/api/users/me/avatar', {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+export function sendTestEmail() {
+  return request('/api/notifications/test-email', {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function getVapidPublicKey() {
+  return request('/api/push/vapid-key', {
+    method: 'GET',
+    auth: true,
+  });
+}
+
+export function subscribeWebPush(subscriptionJson) {
+  return request('/api/push/subscribe', {
+    method: 'POST',
+    auth: true,
+    body: subscriptionJson,
+  });
+}
+
+export function unsubscribeWebPush(endpoint) {
+  return request('/api/push/unsubscribe', {
+    method: 'POST',
+    auth: true,
+    body: { endpoint },
+  });
+}
+
+export function sendTestPush() {
+  return request('/api/push/test', {
+    method: 'POST',
     auth: true,
   });
 }

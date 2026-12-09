@@ -1,6 +1,6 @@
 package com.brainora.brainora.service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -19,15 +19,18 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final EmailService emailService;
+    private final WebPushService webPushService;
 
     public NotificationService(
             NotificationRepository notificationRepository,
             UserRepository userRepository,
-            EmailService emailService
+            EmailService emailService,
+            WebPushService webPushService
     ) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.emailService = emailService;
+        this.webPushService = webPushService;
     }
 
     public record NotificationView(
@@ -36,7 +39,7 @@ public class NotificationService {
             String message,
             Long resourceId,
             boolean seen,
-            LocalDateTime createdAt
+            Instant createdAt
     ) {
     }
 
@@ -50,7 +53,6 @@ public class NotificationService {
     }
 
     private Notification build(Long userId, String type, String message, Long resourceId) {
-
         Notification notification = new Notification();
         notification.setUserId(userId);
         notification.setType(type);
@@ -58,14 +60,11 @@ public class NotificationService {
                 message.length() > 500 ? message.substring(0, 497) + "..." : message
         );
         notification.setResourceId(resourceId);
-
         return notification;
     }
 
-    // Sends one notification to every student except one (or to all if null)
     @Transactional
     public void notifyAllExcept(Long exceptUserId, String type, String message, Long resourceId) {
-
         List<Notification> batch = userRepository.findAll()
                 .stream()
                 .filter(user -> !user.getId().equals(exceptUserId))
@@ -120,11 +119,16 @@ public class NotificationService {
                 bannerColor1,
                 bannerColor2
         );
+        webPushService.sendToUser(
+                user.getId(),
+                emailHeading == null || emailHeading.isBlank() ? "D-Office Notification" : emailHeading,
+                message,
+                ctaPath
+        );
     }
 
     @Transactional(readOnly = true)
     public List<NotificationView> list(String email) {
-
         return notificationRepository
                 .findTop50ByUserIdOrderByCreatedAtDesc(userId(email))
                 .stream()
@@ -134,7 +138,7 @@ public class NotificationService {
                         n.getMessage(),
                         n.getResourceId(),
                         n.isSeen(),
-                        n.getCreatedAt()
+                        AiDateTimeParser.toUtcInstant(n.getCreatedAt())
                 ))
                 .toList();
     }
@@ -146,14 +150,12 @@ public class NotificationService {
 
     @Transactional
     public void markRead(String email, Long id) {
-
         notificationRepository.findByIdAndUserId(id, userId(email))
                 .ifPresent(n -> n.setSeen(true));
     }
 
     @Transactional
     public void markAllRead(String email) {
-
         notificationRepository.findByUserIdAndSeenFalse(userId(email))
                 .forEach(n -> n.setSeen(true));
     }

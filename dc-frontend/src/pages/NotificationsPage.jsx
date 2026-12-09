@@ -1,29 +1,50 @@
 import { Link } from "react-router-dom";
 import { useNotifications } from "../context/NotificationContext";
+import { useAuth } from "../context/AuthContext";
+import Avatar from "../components/Avatar";
 import "../styles/LearnPage.css";
 import "../styles/NotificationsPage.css";
 
-// "5 min ago", "2 h ago", or the date for older ones
-function timeAgo(value) {
-  if (!value) return "";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "";
-
-  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
-
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-
-  const hours = Math.floor(minutes / 60);
-
-  if (hours < 24) return `${hours} h ago`;
-
-  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+function parseUtcTimestamp(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  const s = String(value).trim();
+  if (!s) return null;
+  const hasOffset = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(s);
+  const parsed = new Date(hasOffset ? s : `${s}Z`);
+  return Number.isNaN(parsed.getTime()) ? new Date(s) : parsed;
 }
 
-// Where a notification leads
+function formatNotificationTime(value) {
+  const date = parseUtcTimestamp(value);
+  if (!date || Number.isNaN(date.getTime())) return "";
+
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  let relative = "Just now";
+  if (diffSeconds >= 60) {
+    const minutes = Math.floor(diffSeconds / 60);
+    if (minutes < 60) {
+      relative = `${minutes} min ago`;
+    } else {
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) {
+        relative = `${hours} h ago`;
+      } else {
+        relative = `${Math.floor(hours / 24)} d ago`;
+      }
+    }
+  }
+
+  const localExact = date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return `${relative} · ${localExact}`;
+}
+
 function actionFor(item) {
   if (item.type === "RESOURCE_REQUEST" || item.type === "RESOURCE_WANTED") {
     return { to: "/upload", label: "Upload it" };
@@ -41,6 +62,7 @@ function actionFor(item) {
 }
 
 export default function NotificationsPage() {
+  const { user } = useAuth();
   const { items, unreadCount, loading, refresh, markRead, markAllRead } =
     useNotifications();
 
@@ -102,28 +124,31 @@ export default function NotificationsPage() {
                   onClick={() => !item.seen && markRead(item.id)}
                 >
                   <span className="notifications-dot" aria-hidden="true" />
+                  <Avatar src={user?.profileImage} name={user?.name || "User"} size={28} />
 
-                  <div className="notifications-text">
-                    <p>{item.message}</p>
+                  <div className="notifications-body">
+                    <div className="notifications-text">
+                      <p>{item.message}</p>
 
-                    <small>
-                      {timeAgo(item.createdAt)}
-                      {!item.seen && " · New"}
-                    </small>
+                      <small>
+                        {formatNotificationTime(item.createdAt)}
+                        {!item.seen && " · New"}
+                      </small>
+                    </div>
+
+                    {action && (
+                      <Link
+                        className="notifications-action"
+                        to={action.to}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!item.seen) markRead(item.id);
+                        }}
+                      >
+                        {action.label}
+                      </Link>
+                    )}
                   </div>
-
-                  {action && (
-                    <Link
-                      className="notifications-action"
-                      to={action.to}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (!item.seen) markRead(item.id);
-                      }}
-                    >
-                      {action.label}
-                    </Link>
-                  )}
                 </li>
               );
             })}

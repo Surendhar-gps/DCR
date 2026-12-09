@@ -9,6 +9,7 @@ import { useToast } from "../context/ToastContext";
 import useResourceFile from "../hooks/useResourceFile";
 import ResourceRating from "../components/ResourceRating";
 import TopRecommended from "../components/TopRecommended";
+import Avatar from "../components/Avatar";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import "../styles/ResourcesPage.css";
 
@@ -53,8 +54,9 @@ function ResourceCard({ resource, canDelete, deleting, onDelete, disabled }) {
         <p className="resource-card-subject">{resource.originalFilename}</p>
       )}
 
-      <p className="resource-card-uploader">
-        Uploaded by {resource.uploaderName || "Student"}
+      <p className="resource-card-uploader dc-inline-avatar-row">
+        <Avatar src={resource.uploaderAvatarUrl} name={resource.uploaderName || "Student"} size={20} />
+        <span>Uploaded by {resource.uploaderName || "Student"}</span>
       </p>
 
       <ResourceRating resourceId={resource.id} nudge={opened} />

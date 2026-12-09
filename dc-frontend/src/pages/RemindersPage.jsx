@@ -8,7 +8,9 @@ import '../styles/NewModules.css';
 
 function formatWhen(value) {
   if (!value) return '—';
-  const d = new Date(value);
+  const s = String(value).trim();
+  const hasOffset = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(s);
+  const d = new Date(hasOffset ? s : `${s}Z`);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString('en-IN', {
     day: '2-digit',

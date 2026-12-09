@@ -7,6 +7,7 @@ import {
   getRefreshToken,
   tryRefreshAccessToken,
   unlockAppWithCode,
+  clearAvatarBlobCache,
   SESSION_UNLOCK_KEY,
 } from '../services/api';
 
@@ -70,7 +71,9 @@ function buildUserObject(data) {
       data?.user?.phone ||
       '',
     profileImage:
+      data?.avatarUrl ||
       data?.profileImage ||
+      data?.user?.avatarUrl ||
       data?.user?.profileImage ||
       '',
   };
@@ -168,6 +171,7 @@ export function AuthProvider({ children }) {
 
   function logout() {
     apiLogout();
+    clearAvatarBlobCache();
     localStorage.removeItem(USER_KEY);
     try {
       sessionStorage.removeItem(SESSION_UNLOCK_KEY);

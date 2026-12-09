@@ -352,8 +352,16 @@
   }
 
   .topbar {
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .desktop-only-install {
+    display: none !important;
+  }
+
+  .mobile-only-nav {
+    display: block;
   }
 
   .menu-button {
@@ -436,6 +444,11 @@
   .profile-button {
     padding: 4px;
     min-width: 44px;
+    min-height: 44px;
     justify-content: center;
+  }
+
+  .brand .doffice-wordmark {
+    font-size: 18px;
   }
 }

@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import useResourceFile from "../hooks/useResourceFile";
 import ResourceRating from "./ResourceRating";
 import UnavailableNotice from "./UnavailableNotice";
+import Avatar from "./Avatar";
 import "../styles/ResourceAccess.css";
 import { formatDate, getFileType, typeClass } from "../utils/resourceMatching";
 
@@ -58,9 +59,12 @@ export default function ResourceItem({ resource }) {
         <p className="learn-resource-description">{resource.description}</p>
       )}
 
-      <p className="learn-resource-uploader">
-        Uploaded by {resource.uploaderName || "Student"} ·{" "}
-        {formatDate(resource.uploadedAt)}
+      <p className="learn-resource-uploader dc-inline-avatar-row">
+        <Avatar src={resource.uploaderAvatarUrl} name={resource.uploaderName || "Student"} size={20} />
+        <span>
+          Uploaded by {resource.uploaderName || "Student"} ·{" "}
+          {formatDate(resource.uploadedAt)}
+        </span>
       </p>
 
       {isUnavailable ? (

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
@@ -169,5 +170,41 @@ public final class AiDateTimeParser {
         }
 
         return null;
+    }
+
+    public static Optional<LocalDateTime> parseDateTimeUtc(String input, String timezone) {
+        if (input == null || input.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = input.trim();
+        try {
+            Instant instant = Instant.parse(trimmed);
+            return Optional.of(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+        } catch (Exception ignored) {
+        }
+        try {
+            OffsetDateTime odt = OffsetDateTime.parse(trimmed, DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+            return Optional.of(odt.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+        } catch (Exception ignored) {
+        }
+        ZoneId zone = resolveZone(timezone);
+        return parseDateTime(trimmed, zone.getId())
+                .map(local -> local.atZone(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
+    }
+
+    public static Instant toUtcInstant(LocalDateTime utcLocalDateTime) {
+        return utcLocalDateTime == null ? null : utcLocalDateTime.toInstant(ZoneOffset.UTC);
+    }
+
+    public static String formatUtc(LocalDateTime utcLocalDateTime, String timezone, DateTimeFormatter formatter) {
+        if (utcLocalDateTime == null) return "";
+        ZoneId zone = resolveZone(timezone);
+        return utcLocalDateTime.toInstant(ZoneOffset.UTC).atZone(zone).format(formatter);
+    }
+
+    public static String formatUtc(Instant instant, String timezone, DateTimeFormatter formatter) {
+        if (instant == null) return "";
+        ZoneId zone = resolveZone(timezone);
+        return instant.atZone(zone).format(formatter);
     }
 }

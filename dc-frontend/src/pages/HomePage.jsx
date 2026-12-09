@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Avatar from '../components/Avatar';
 import { BookIcon, BarChartIcon, CalendarCheckIcon } from '../components/icons';
 import '../styles/HomePage.css';
 import '../styles/HomeCards.css';
@@ -18,8 +19,13 @@ function HomePage() {
     <div className="home-stack">
       <section className="welcome welcome-clean" aria-labelledby="welcomeHeading">
         <div className="welcome-copy">
-          <p className="eyebrow">Welcome Back,</p>
-          <h1 id="welcomeHeading">{firstName}!</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <Avatar src={user?.profileImage} name={user?.name} size={52} />
+            <div style={{ minWidth: 0 }}>
+              <p className="eyebrow">Welcome Back,</p>
+              <h1 id="welcomeHeading">{firstName}!</h1>
+            </div>
+          </div>
           <p className="welcome-subtitle">Glad to have you back on D-Office.</p>
         </div>
       </section>

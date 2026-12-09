@@ -24,6 +24,7 @@ import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import GroupBanner from '../components/GroupBanner';
+import Avatar from '../components/Avatar';
 import { emitDataUpdate, useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
@@ -687,8 +688,15 @@ export default function GroupsPage() {
                     </button>
                   </div>
                   <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    Members ({detail.members?.length || 0}):{' '}
-                    {(detail.members || []).map((m) => m.name).join(', ')}
+                    Members ({detail.members?.length || 0}):
+                    <div className="dc-member-chip-row">
+                      {(detail.members || []).map((m) => (
+                        <span key={m.id} className="dc-member-chip">
+                          <Avatar src={m.avatarUrl} name={m.name} size={22} />
+                          <span>{m.name}</span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -913,10 +921,13 @@ export default function GroupsPage() {
                         </div>
                       </div>
 
-                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                        Posted by {task.createdByName}
-                        {task.assignees?.length > 0 &&
-                          ` · Assigned to: ${task.assignees.map((a) => a.name).join(', ')}`}
+                      <div className="dc-inline-avatar-row" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6, flexWrap: 'wrap' }}>
+                        <Avatar src={task.createdByAvatarUrl} name={task.createdByName} size={20} />
+                        <span>
+                          Posted by {task.createdByName}
+                          {task.assignees?.length > 0 &&
+                            ` · Assigned to: ${task.assignees.map((a) => a.name).join(', ')}`}
+                        </span>
                       </div>
 
                       {task.description && (

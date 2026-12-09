@@ -34,7 +34,8 @@ public class ChatService {
             Long id,
             String name,
             String email,
-            String campus
+            String campus,
+            String avatarUrl
     ) {
     }
 
@@ -108,7 +109,13 @@ public class ChatService {
     }
 
     private static UserSummary toUserSummary(User user) {
-        return new UserSummary(user.getId(), user.getName(), user.getEmail(), user.getCampus());
+        return new UserSummary(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getCampus(),
+                UserProfileService.buildAvatarUrl(user)
+        );
     }
 
     private static boolean isLockedForUser(ChatConversation conv, Long userId) {

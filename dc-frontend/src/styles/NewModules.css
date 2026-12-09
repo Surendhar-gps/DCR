@@ -837,7 +837,7 @@
   left: 16px;
   bottom: calc(100% + 8px);
   z-index: 480;
-  width: min(330px, calc(100vw - 40px));
+  width: min(330px, calc(100dvw - 40px));
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -1716,7 +1716,7 @@
   right: 22px;
   bottom: 88px;
   z-index: 500;
-  width: min(390px, calc(100vw - 24px));
+  width: min(390px, calc(100dvw - 24px));
   height: min(500px, calc(100vh - 120px));
   display: flex;
   flex-direction: column;

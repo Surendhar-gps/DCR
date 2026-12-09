@@ -1,6 +1,7 @@
 package com.brainora.brainora.entity;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -51,13 +52,19 @@ public class Reminder {
     @Column(name = "last_sent_at")
     private LocalDateTime lastSentAt;
 
+    @Column(name = "timezone", length = 80)
+    private String timezone = "Asia/Kolkata";
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
     void onCreate() {
         if (createdAt == null) {
-            createdAt = LocalDateTime.now();
+            createdAt = LocalDateTime.now(ZoneOffset.UTC);
+        }
+        if (timezone == null || timezone.isBlank()) {
+            timezone = "Asia/Kolkata";
         }
     }
 
@@ -84,5 +91,7 @@ public class Reminder {
     public void setActive(boolean active) { this.active = active; }
     public LocalDateTime getLastSentAt() { return lastSentAt; }
     public void setLastSentAt(LocalDateTime lastSentAt) { this.lastSentAt = lastSentAt; }
+    public String getTimezone() { return timezone; }
+    public void setTimezone(String timezone) { this.timezone = timezone; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

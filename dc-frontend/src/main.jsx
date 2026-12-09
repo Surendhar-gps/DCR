@@ -6,6 +6,7 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import { PwaInstallProvider } from './context/PwaInstallContext.jsx';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -18,9 +19,11 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ThemeProvider>
         <ToastProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <PwaInstallProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </PwaInstallProvider>
         </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>

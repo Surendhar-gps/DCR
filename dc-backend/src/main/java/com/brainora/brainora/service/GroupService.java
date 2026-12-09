@@ -45,7 +45,7 @@ public class GroupService {
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public record MemberView(Long id, String name, String email, String campus, LocalDateTime joinedAt) {
+    public record MemberView(Long id, String name, String email, String campus, String avatarUrl, LocalDateTime joinedAt) {
     }
 
     public record TodoItemView(Long id, String label, boolean completed, int sortOrder, boolean canDelete) {
@@ -64,6 +64,7 @@ public class GroupService {
             LocalDateTime dueAt,
             Long createdById,
             String createdByName,
+            String createdByAvatarUrl,
             boolean canDelete,
             List<MemberView> assignees,
             List<TaggedResourceView> taggedResources,
@@ -453,7 +454,7 @@ public class GroupService {
                 .map(m -> {
                     User u = userMap.get(m.getUserId());
                     if (u == null) return null;
-                    return new MemberView(u.getId(), u.getName(), u.getEmail(), u.getCampus(), m.getJoinedAt());
+                    return new MemberView(u.getId(), u.getName(), u.getEmail(), u.getCampus(), UserProfileService.buildAvatarUrl(u), m.getJoinedAt());
                 })
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(MemberView::name, String.CASE_INSENSITIVE_ORDER))
@@ -517,6 +518,7 @@ public class GroupService {
                     task.getDueAt(),
                     task.getCreatedById(),
                     author == null ? "Member" : author.getName(),
+                    UserProfileService.buildAvatarUrl(author),
                     canDelete,
                     assignees,
                     tagged,

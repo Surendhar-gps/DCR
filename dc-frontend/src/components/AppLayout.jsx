@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import { usePwaInstall } from '../context/PwaInstallContext';
 import ChatbotWidget from './ChatbotWidget';
 import BrandMark from './BrandMark';
 import ThemeToggle from './ThemeToggle';
 import InstallAppPrompt from './InstallAppPrompt';
+import Avatar from './Avatar';
 import { emitDataUpdate } from '../hooks/useAutoRefresh';
 import {
   DashboardIcon,
@@ -53,6 +56,7 @@ function CloseIcon() {
 function AppLayout() {
   const { user, logout } = useAuth();
   const { unreadCount } = useNotifications();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -158,7 +162,7 @@ function AppLayout() {
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
           >
-            <span className="avatar">{initial}</span>
+            <Avatar src={user?.profileImage} name={displayName} size={30} />
             <span>{firstName}</span>
             <ChevronDownIcon />
           </button>
@@ -207,6 +211,21 @@ function AppLayout() {
               </NavLink>
             ))}
             <div className="nav-separator" />
+            {!isInstalled && (
+              <div className="mobile-only-nav">
+                <button
+                  className="nav-link"
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    triggerInstall();
+                  }}
+                >
+                  <Download size={19} strokeWidth={1.9} />
+                  Install app
+                </button>
+              </div>
+            )}
             <button className="nav-link" type="button" onClick={handleLogout}>
               <LogoutIcon />
               Logout

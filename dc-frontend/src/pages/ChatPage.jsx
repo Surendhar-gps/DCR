@@ -13,8 +13,10 @@ import {
   removeChatLock,
 } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
+import Avatar from '../components/Avatar';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
@@ -52,6 +54,7 @@ function formatTime(value) {
 }
 
 export default function ChatPage() {
+  const { user: currentUser } = useAuth();
   const toast = useToast();
   const [users, setUsers] = useState([]);
   const [conversations, setConversations] = useState([]);
@@ -352,7 +355,7 @@ export default function ChatPage() {
                       setPinError('');
                     }}
                   >
-                    <span className="chat-avatar">{initials}</span>
+                    <Avatar src={user.avatarUrl} name={user.name} size={40} />
                     <div className="chat-user-meta">
                       <div className="chat-user-top">
                         <strong>
@@ -394,9 +397,7 @@ export default function ChatPage() {
                     <ArrowLeft size={16} />
                     <span>Back</span>
                   </button>
-                  <span className="chat-avatar">
-                    {(selectedPeer.name || 'U').charAt(0).toUpperCase()}
-                  </span>
+                  <Avatar src={selectedPeer.avatarUrl} name={selectedPeer.name} size={38} />
                   <div style={{ minWidth: 0 }}>
                     <strong style={{ display: 'block', fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {selectedPeer.name}
@@ -520,6 +521,11 @@ export default function ChatPage() {
                               <p>{msg.content}</p>
                               <TaggedResourcePills resources={msg.taggedResources} />
                               <div className="chat-bubble-meta">
+                                <Avatar
+                                  src={msg.mine ? currentUser?.profileImage : selectedPeer.avatarUrl}
+                                  name={msg.senderName}
+                                  size={18}
+                                />
                                 {msg.editedAt && <span>edited</span>}
                                 {msg.expiresAt && <span>⏱ vanishing</span>}
                                 <span>{formatTime(msg.createdAt)}</span>
