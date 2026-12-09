@@ -6,8 +6,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,11 +49,51 @@ public class EmailService {
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
+    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    private String corsAllowedOrigins;
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    @Async
+    public String resolveFrontendBaseUrl(String preferredOrigin) {
+        String cleanPreferred = cleanUrl(preferredOrigin);
+        if (cleanPreferred != null && !isLocalhostUrl(cleanPreferred)) {
+            return cleanPreferred;
+        }
+        String cleanConfigured = cleanUrl(frontendUrl);
+        if (cleanConfigured != null && !isLocalhostUrl(cleanConfigured)) {
+            return cleanConfigured;
+        }
+        if (corsAllowedOrigins != null) {
+            for (String raw : corsAllowedOrigins.split(",")) {
+                String candidate = cleanUrl(raw);
+                if (candidate != null && !candidate.contains("*") && !isLocalhostUrl(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        if (cleanPreferred != null) {
+            return cleanPreferred;
+        }
+        return cleanConfigured != null ? cleanConfigured : "http://localhost:5173";
+    }
+
+    private static String cleanUrl(String url) {
+        if (url == null) return null;
+        String trimmed = url.trim().replaceAll("/+$", "");
+        if (trimmed.isEmpty() || !(trimmed.startsWith("http://") || trimmed.startsWith("https://"))) {
+            return null;
+        }
+        return trimmed;
+    }
+
+    private static boolean isLocalhostUrl(String url) {
+        String lower = url.toLowerCase();
+        return lower.contains("://localhost") || lower.contains("://127.0.0.1");
+    }
+
+    @Async("notificationTaskExecutor")
     public void sendHtmlEmail(
             String toEmail,
             String recipientName,
@@ -67,7 +106,7 @@ public class EmailService {
         sendHtmlEmail(toEmail, recipientName, subject, heading, bodyText, ctaLabel, ctaPath, null, null);
     }
 
-    @Async
+    @Async("notificationTaskExecutor")
     public void sendHtmlEmail(
             String toEmail,
             String recipientName,
@@ -79,110 +118,137 @@ public class EmailService {
             String bannerColor1,
             String bannerColor2
     ) {
-        sendHtmlEmailInternal(toEmail, recipientName, subject, heading, bodyText, ctaLabel, ctaPath, bannerColor1, bannerColor2);
+        String baseUrl = resolveFrontendBaseUrl(null);
+        String html = buildHtmlTemplate(
+                recipientName, heading, bodyText, ctaLabel, ctaPath,
+                null, null, bannerColor1, bannerColor2, baseUrl
+        );
+        String plain = buildPlainText(recipientName, heading, bodyText, ctaLabel, ctaPath, null, null, baseUrl);
+        sendEmailPayload(toEmail, recipientName, subject, html, plain);
     }
 
-    public boolean sendReminderEmail(
+    public MailResult sendReminderEmailSync(
             String toEmail,
             String userName,
             String title,
             String notes,
             int attempt,
             int total,
-            String formattedWhen
+            String formattedWhen,
+            String preferredFrontendUrl,
+            String doneToken
     ) {
-        String whenSuffix = (formattedWhen != null && !formattedWhen.isBlank()) ? " (" + formattedWhen + ")" : "";
-        String text = "Reminder " + attempt + " of " + total + whenSuffix + ": " + title
-                + (notes != null && !notes.isBlank() ? " — " + notes : "");
-        sendHtmlEmail(
-                toEmail,
+        String whenSuffix = (formattedWhen != null && !formattedWhen.isBlank()) ? " · Scheduled: " + formattedWhen : "";
+        String body = "Reminder " + attempt + " of " + total + whenSuffix + "\n"
+                + title
+                + (notes != null && !notes.isBlank() ? "\nNotes: " + notes : "");
+        String subject = "Reminder (" + attempt + "/" + total + "): " + title;
+        String baseUrl = resolveFrontendBaseUrl(preferredFrontendUrl);
+        String donePath = (doneToken != null && !doneToken.isBlank())
+                ? "/reminders/done?token=" + doneToken
+                : null;
+
+        String html = buildHtmlTemplate(
                 userName,
-                "Reminder (" + attempt + "/" + total + "): " + title,
-                "Scheduled Reminder",
-                text,
+                "Scheduled Reminder (" + attempt + "/" + total + ")",
+                body,
                 "Open Reminders",
-                "/reminders"
+                "/reminders",
+                "Mark as done",
+                donePath,
+                null,
+                null,
+                baseUrl
         );
-        return true;
+        String plain = buildPlainText(
+                userName,
+                "Scheduled Reminder (" + attempt + "/" + total + ")",
+                body,
+                "Open Reminders",
+                "/reminders",
+                "Mark as done",
+                donePath,
+                baseUrl
+        );
+        return sendEmailPayload(toEmail, userName, subject, html, plain);
     }
 
     public MailResult sendTestEmail(String toEmail, String userName) {
-        return sendHtmlEmailInternal(
-                toEmail,
-                userName,
-                "Test Email",
-                "Mail Configuration Check",
-                "Your D-Office email delivery is working cleanly.",
-                "Open D-Office",
-                "/profile",
-                null,
-                null
-        );
+        String baseUrl = resolveFrontendBaseUrl(null);
+        String body = "Your D-Office email delivery is working cleanly.";
+        String html = buildHtmlTemplate(userName, "Mail Configuration Check", body, "Open D-Office", "/profile", null, null, null, null, baseUrl);
+        String plain = buildPlainText(userName, "Mail Configuration Check", body, "Open D-Office", "/profile", null, null, baseUrl);
+        return sendEmailPayload(toEmail, userName, "Test Email", html, plain);
     }
 
-    private MailResult sendHtmlEmailInternal(
+    private MailResult sendEmailPayload(
             String toEmail,
             String recipientName,
-            String subject,
-            String heading,
-            String bodyText,
-            String ctaLabel,
-            String ctaPath,
-            String bannerColor1,
-            String bannerColor2
+            String shortSubject,
+            String html,
+            String plainText
     ) {
         if (toEmail == null || toEmail.isBlank()) {
             return new MailResult(false, "none", "Recipient email is empty.");
         }
 
-        String fullSubject = "D-Office · " + subject;
-        String html = buildHtmlTemplate(recipientName, heading, bodyText, ctaLabel, ctaPath, bannerColor1, bannerColor2);
+        String fullSubject = "D-Office · " + shortSubject;
         String resolvedProvider = emailProvider == null ? "auto" : emailProvider.trim().toLowerCase();
         boolean hasSmtp = mailSender != null && mailHost != null && !mailHost.isBlank()
                 && mailUsername != null && !mailUsername.isBlank();
         boolean hasHttpApi = emailApiKey != null && !emailApiKey.isBlank();
 
-        if ("brevo".equals(resolvedProvider) || ("resend".equals(resolvedProvider))) {
-            return sendViaHttpApi(resolvedProvider, toEmail, recipientName, fullSubject, html);
+        if ("brevo".equals(resolvedProvider) || "resend".equals(resolvedProvider)) {
+            return sendViaHttpApi(resolvedProvider, toEmail, recipientName, fullSubject, html, plainText);
         }
 
         if ("smtp".equals(resolvedProvider)) {
             if (!hasSmtp) {
-                log.warn("Email skipped (SMTP selected but MAIL_HOST/MAIL_USERNAME empty) for to={} subject='{}'", toEmail, subject);
+                log.warn("Email skipped (SMTP selected but MAIL_HOST/MAIL_USERNAME empty) for to={} subject='{}'", toEmail, shortSubject);
                 return new MailResult(false, "smtp", "SMTP credentials are not configured.");
             }
-            return sendViaSmtp(toEmail, fullSubject, html, subject);
+            return sendViaSmtp(toEmail, fullSubject, html, plainText, shortSubject);
         }
 
-        // auto mode: try SMTP if configured, then fall back to HTTP API if configured (e.g. if Render blocks SMTP ports)
         if (hasSmtp) {
-            MailResult smtpRes = sendViaSmtp(toEmail, fullSubject, html, subject);
+            MailResult smtpRes = sendViaSmtp(toEmail, fullSubject, html, plainText, shortSubject);
             if (smtpRes.sent() || !hasHttpApi) {
                 return smtpRes;
             }
             String fallbackProvider = emailApiKey.trim().startsWith("re_") ? "resend" : "brevo";
             log.info("Falling back to {} HTTP email API after SMTP failure for to={}", fallbackProvider, toEmail);
-            return sendViaHttpApi(fallbackProvider, toEmail, recipientName, fullSubject, html);
+            return sendViaHttpApi(fallbackProvider, toEmail, recipientName, fullSubject, html, plainText);
         }
 
         if (hasHttpApi) {
             String apiProvider = emailApiKey.trim().startsWith("re_") ? "resend" : "brevo";
-            return sendViaHttpApi(apiProvider, toEmail, recipientName, fullSubject, html);
+            return sendViaHttpApi(apiProvider, toEmail, recipientName, fullSubject, html, plainText);
         }
 
-        log.warn("No email provider configured (SMTP and APP_EMAIL_API_KEY empty). Skipping email to {} for '{}'", toEmail, subject);
+        log.warn("No email provider configured (SMTP and APP_EMAIL_API_KEY empty). Skipping email to {} for '{}'", toEmail, shortSubject);
         return new MailResult(false, "none", "No SMTP or HTTP email API key configured.");
     }
 
-    private MailResult sendViaSmtp(String toEmail, String fullSubject, String html, String shortSubject) {
+    private MailResult sendViaSmtp(
+            String toEmail,
+            String fullSubject,
+            String html,
+            String plainText,
+            String shortSubject
+    ) {
         log.info("Attempting email via SMTP to={} subject='{}'", toEmail, shortSubject);
         try {
             MimeMessage mime = mailSender.createMimeMessage();
+            String from = effectiveFromAddress();
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
-            helper.setFrom(effectiveFromAddress());
+            helper.setFrom(from, "D-Office");
+            helper.setReplyTo(from);
             helper.setTo(toEmail);
             helper.setSubject(fullSubject);
-            helper.setText(html, true);
+            helper.setText(plainText, html);
+            // Unique reference header prevents mail clients from folding separate reminder repeats into stale threads
+            mime.setHeader("X-Entity-Ref-ID", UUID.randomUUID().toString());
+            mime.setHeader("Auto-Submitted", "auto-generated");
             mailSender.send(mime);
             log.info("Email sent successfully via SMTP to={} subject='{}'", toEmail, shortSubject);
             return new MailResult(true, "smtp", "Sent via SMTP.");
@@ -192,7 +258,14 @@ public class EmailService {
         }
     }
 
-    private MailResult sendViaHttpApi(String provider, String toEmail, String toName, String subject, String html) {
+    private MailResult sendViaHttpApi(
+            String provider,
+            String toEmail,
+            String toName,
+            String subject,
+            String html,
+            String plainText
+    ) {
         if (emailApiKey == null || emailApiKey.isBlank()) {
             log.warn("Email skipped ({} selected but APP_EMAIL_API_KEY empty) to={}", provider, toEmail);
             return new MailResult(false, provider, "APP_EMAIL_API_KEY is empty.");
@@ -205,8 +278,10 @@ public class EmailService {
             if ("resend".equals(provider)) {
                 String json = "{"
                         + "\"from\":" + jsonStr("D-Office <" + from + ">") + ","
+                        + "\"reply_to\":" + jsonStr(from) + ","
                         + "\"to\":[" + jsonStr(toEmail) + "],"
                         + "\"subject\":" + jsonStr(subject) + ","
+                        + "\"text\":" + jsonStr(plainText) + ","
                         + "\"html\":" + jsonStr(html)
                         + "}";
                 req = HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
@@ -219,8 +294,10 @@ public class EmailService {
                 String safeRecipient = (toName == null || toName.isBlank()) ? toEmail : toName;
                 String json = "{"
                         + "\"sender\":{\"name\":\"D-Office\",\"email\":" + jsonStr(from) + "},"
+                        + "\"replyTo\":{\"name\":\"D-Office\",\"email\":" + jsonStr(from) + "},"
                         + "\"to\":[{\"email\":" + jsonStr(toEmail) + ",\"name\":" + jsonStr(safeRecipient) + "}],"
                         + "\"subject\":" + jsonStr(subject) + ","
+                        + "\"textContent\":" + jsonStr(plainText) + ","
                         + "\"htmlContent\":" + jsonStr(html)
                         + "}";
                 req = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
@@ -268,22 +345,60 @@ public class EmailService {
         return sb.append('"').toString();
     }
 
+    private static String buildPlainText(
+            String recipientName,
+            String heading,
+            String bodyText,
+            String ctaLabel,
+            String ctaPath,
+            String secondaryLabel,
+            String secondaryPath,
+            String baseUrl
+    ) {
+        String name = (recipientName == null || recipientName.isBlank()) ? "there" : recipientName;
+        StringBuilder sb = new StringBuilder();
+        sb.append("D-Office · ").append(heading == null ? "Notification" : heading).append("\n\n");
+        sb.append("Hi ").append(name).append(",\n\n");
+        sb.append(bodyText == null ? "" : bodyText).append("\n\n");
+        if (ctaPath != null && !ctaPath.isBlank()) {
+            String path = ctaPath.startsWith("/") ? ctaPath : "/" + ctaPath;
+            sb.append(ctaLabel == null || ctaLabel.isBlank() ? "Open D-Office" : ctaLabel)
+                    .append(": ").append(baseUrl).append(path).append("\n");
+        }
+        if (secondaryPath != null && !secondaryPath.isBlank()) {
+            String path = secondaryPath.startsWith("/") ? secondaryPath : "/" + secondaryPath;
+            sb.append(secondaryLabel == null || secondaryLabel.isBlank() ? "Action" : secondaryLabel)
+                    .append(": ").append(baseUrl).append(path).append("\n");
+        }
+        return sb.toString();
+    }
+
     private String buildHtmlTemplate(
             String recipientName,
             String heading,
             String bodyText,
             String ctaLabel,
             String ctaPath,
+            String secondaryLabel,
+            String secondaryPath,
             String bannerColor1,
-            String bannerColor2
+            String bannerColor2,
+            String baseUrl
     ) {
         String safeName = HtmlUtils.htmlEscape(recipientName == null || recipientName.isBlank() ? "there" : recipientName);
         String safeHeading = HtmlUtils.htmlEscape(heading == null ? "Notification" : heading);
-        String safeBody = HtmlUtils.htmlEscape(bodyText == null ? "" : bodyText);
+        String safeBody = HtmlUtils.htmlEscape(bodyText == null ? "" : bodyText).replace("\n", "<br/>");
         String safeCta = HtmlUtils.htmlEscape(ctaLabel == null || ctaLabel.isBlank() ? "Open D-Office" : ctaLabel);
-        String baseUrl = frontendUrl == null ? "http://localhost:5173" : frontendUrl.replaceAll("/+$", "");
         String path = ctaPath == null || ctaPath.isBlank() ? "/" : (ctaPath.startsWith("/") ? ctaPath : "/" + ctaPath);
         String fullUrl = HtmlUtils.htmlEscape(baseUrl + path);
+
+        String secondaryBtn = "";
+        if (secondaryPath != null && !secondaryPath.isBlank() && secondaryLabel != null && !secondaryLabel.isBlank()) {
+            String sPath = secondaryPath.startsWith("/") ? secondaryPath : "/" + secondaryPath;
+            String sUrl = HtmlUtils.htmlEscape(baseUrl + sPath);
+            String sText = HtmlUtils.htmlEscape(secondaryLabel);
+            secondaryBtn = " <a href=\"" + sUrl + "\" style=\"display:inline-block;margin-left:8px;padding:11px 18px;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:8px;\">" + sText + "</a>";
+        }
 
         String c1 = (bannerColor1 != null && bannerColor1.matches("^#[0-9a-fA-F]{6}$")) ? bannerColor1 : "#0f172a";
         String c2 = (bannerColor2 != null && bannerColor2.matches("^#[0-9a-fA-F]{6}$")) ? bannerColor2 : c1;
@@ -304,7 +419,9 @@ public class EmailService {
                           <h2 style="margin:0 0 10px;font-size:20px;line-height:1.3;color:#0f172a;">%s</h2>
                           <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#334155;">Hi %s,</p>
                           <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#334155;">%s</p>
-                          <a href="%s" style="display:inline-block;padding:11px 20px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:8px;">%s</a>
+                          <div>
+                            <a href="%s" style="display:inline-block;padding:11px 20px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:8px;">%s</a>%s
+                          </div>
                         </td>
                       </tr>
                       <tr>
@@ -315,6 +432,6 @@ public class EmailService {
                     </table>
                   </body>
                 </html>
-                """.formatted(headerBg, c1, safeHeading, safeName, safeBody, fullUrl, safeCta);
+                """.formatted(headerBg, c1, safeHeading, safeName, safeBody, fullUrl, safeCta, secondaryBtn);
     }
 }

@@ -1,6 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Check, Clock } from "lucide-react";
 import { useNotifications } from "../context/NotificationContext";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
+import { markReminderDone, snoozeReminder } from "../services/api";
+import { emitDataUpdate } from "../hooks/useAutoRefresh";
 import Avatar from "../components/Avatar";
 import "../styles/LearnPage.css";
 import "../styles/NotificationsPage.css";
@@ -63,8 +68,44 @@ function actionFor(item) {
 
 export default function NotificationsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const { items, unreadCount, loading, refresh, markRead, markAllRead } =
     useNotifications();
+  const [openSnoozeId, setOpenSnoozeId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  async function handleReminderDone(e, item) {
+    e.stopPropagation();
+    if (!item.reminderId) return;
+    try {
+      setBusyId(item.id);
+      await markReminderDone(item.reminderId);
+      await refresh();
+      emitDataUpdate(["reminders", "notifications"]);
+      toast.success("Reminder marked done.");
+    } catch (err) {
+      toast.error(err.message || "Could not mark reminder as done.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleReminderSnooze(e, item, preset) {
+    e.stopPropagation();
+    if (!item.reminderId) return;
+    try {
+      setBusyId(item.id);
+      setOpenSnoozeId(null);
+      await snoozeReminder(item.reminderId, { preset });
+      await refresh();
+      emitDataUpdate(["reminders", "notifications"]);
+      toast.success("Reminder snoozed.");
+    } catch (err) {
+      toast.error(err.message || "Could not snooze reminder.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <main className="learn-page notifications-page">
@@ -136,18 +177,78 @@ export default function NotificationsPage() {
                       </small>
                     </div>
 
-                    {action && (
-                      <Link
-                        className="notifications-action"
-                        to={action.to}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (!item.seen) markRead(item.id);
-                        }}
-                      >
-                        {action.label}
-                      </Link>
-                    )}
+                    <div className="notifications-actions-row">
+                      {item.type === "REMINDER" && item.reminderId && (
+                        <>
+                          <button
+                            type="button"
+                            className="notifications-btn done"
+                            disabled={busyId === item.id}
+                            onClick={(e) => handleReminderDone(e, item)}
+                          >
+                            <Check size={14} />
+                            Mark as done
+                          </button>
+
+                          <div className="notifications-snooze-wrap">
+                            <button
+                              type="button"
+                              className="notifications-btn"
+                              disabled={busyId === item.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenSnoozeId((prev) =>
+                                  prev === item.id ? null : item.id
+                                );
+                              }}
+                            >
+                              <Clock size={14} />
+                              Snooze
+                            </button>
+                            {openSnoozeId === item.id && (
+                              <div
+                                className="notifications-snooze-menu"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleReminderSnooze(e, item, "10m")}
+                                >
+                                  10 minutes
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleReminderSnooze(e, item, "1h")}
+                                >
+                                  1 hour
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) =>
+                                    handleReminderSnooze(e, item, "tomorrow")
+                                  }
+                                >
+                                  Tomorrow 9:00 AM
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+
+                      {action && (
+                        <Link
+                          className="notifications-action"
+                          to={action.to}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (!item.seen) markRead(item.id);
+                          }}
+                        >
+                          {action.label}
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </li>
               );

@@ -30,7 +30,9 @@ import ResourcesPage from "./pages/ResourcesPage";
 import ChatPage from "./pages/ChatPage";
 import SparkAiPage from "./pages/SparkAiPage";
 import GroupsPage from "./pages/GroupsPage";
+import NotesPage from "./pages/NotesPage";
 import RemindersPage from "./pages/RemindersPage";
+import ReminderActionPage from "./pages/ReminderActionPage";
 
 function ProtectedLayout() {
   const { user, authLoading, isUnlocked } = useAuth();
@@ -91,6 +93,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/reminders/done" element={<ReminderActionPage />} />
 
       <Route
         path="/forgot-password"
@@ -113,6 +116,7 @@ function AppRoutes() {
         <Route path="/recile-ai" element={<Navigate to="/spark-ai" replace />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/groups/join/:inviteCode" element={<GroupsPage />} />
+        <Route path="/notes" element={<NotesPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
 
         <Route path="/tracking" element={<TrackPage />} />

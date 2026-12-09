@@ -55,6 +55,8 @@ public class SecurityConfig {
                     "/api/auth/registration-status",
                     "/api/auth/refresh",
                     "/api/auth/logout",
+                    "/api/reminders/email-done",
+                    "/api/reminders/email-snooze",
                     "/api/health"
                 ).permitAll()
 

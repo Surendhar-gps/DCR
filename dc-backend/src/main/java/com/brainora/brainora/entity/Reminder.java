@@ -55,6 +55,15 @@ public class Reminder {
     @Column(name = "timezone", length = 80)
     private String timezone = "Asia/Kolkata";
 
+    @Column(name = "status", length = 24)
+    private String status = "ACTIVE";
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    @Column(name = "frontend_url", length = 300)
+    private String frontendUrl;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -65,6 +74,9 @@ public class Reminder {
         }
         if (timezone == null || timezone.isBlank()) {
             timezone = "Asia/Kolkata";
+        }
+        if (status == null || status.isBlank()) {
+            status = active ? "ACTIVE" : "EXPIRED";
         }
     }
 
@@ -93,5 +105,15 @@ public class Reminder {
     public void setLastSentAt(LocalDateTime lastSentAt) { this.lastSentAt = lastSentAt; }
     public String getTimezone() { return timezone; }
     public void setTimezone(String timezone) { this.timezone = timezone; }
+    public String getStatus() {
+        if (status != null && !status.isBlank()) return status;
+        if (active) return "ACTIVE";
+        return sentCount >= repeatCount ? "EXPIRED" : "CANCELLED";
+    }
+    public void setStatus(String status) { this.status = status; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+    public String getFrontendUrl() { return frontendUrl; }
+    public void setFrontendUrl(String frontendUrl) { this.frontendUrl = frontendUrl; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

@@ -1021,3 +1021,133 @@ export function sendTestPush() {
     auth: true,
   });
 }
+
+export function markReminderDone(id) {
+  return request(`/api/reminders/${id}/done`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function undoReminderDone(id) {
+  return request(`/api/reminders/${id}/undo`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function cancelReminder(id) {
+  return request(`/api/reminders/${id}/cancel`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function snoozeReminder(id, { minutes = 10, preset = null } = {}) {
+  return request(`/api/reminders/${id}/snooze`, {
+    method: 'POST',
+    auth: true,
+    body: { minutes, preset },
+  });
+}
+
+export function resendReminderDelivery(reminderId, deliveryId) {
+  return request(`/api/reminders/${reminderId}/deliveries/${deliveryId}/resend`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function executeEmailReminderDone(token) {
+  return request('/api/reminders/email-done', {
+    method: 'POST',
+    body: { token },
+  });
+}
+
+export function executeEmailReminderSnooze(token, minutes = 10) {
+  return request('/api/reminders/email-snooze', {
+    method: 'POST',
+    body: { token, minutes },
+  });
+}
+
+export function listNotes(trashed = false) {
+  return request(`/api/notes?trashed=${trashed ? 'true' : 'false'}`, {
+    auth: true,
+  });
+}
+
+export function getNote(id) {
+  return request(`/api/notes/${id}`, {
+    auth: true,
+  });
+}
+
+export function createNote(payload = {}) {
+  return request('/api/notes', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  });
+}
+
+export function updateNote(id, payload = {}) {
+  return request(`/api/notes/${id}`, {
+    method: 'PATCH',
+    auth: true,
+    body: payload,
+  });
+}
+
+export function trashNote(id) {
+  return request(`/api/notes/${id}/trash`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function restoreNote(id) {
+  return request(`/api/notes/${id}/restore`, {
+    method: 'POST',
+    auth: true,
+  });
+}
+
+export function deleteNotePermanently(id) {
+  return request(`/api/notes/${id}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+export function uploadNoteImage(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request('/api/notes/images', {
+    method: 'POST',
+    auth: true,
+    body: formData,
+  });
+}
+
+export async function fetchAuthorizedNoteImageUrl(pathOrUrl) {
+  if (!pathOrUrl) return '';
+  if (pathOrUrl.startsWith('data:') || pathOrUrl.startsWith('blob:')) return pathOrUrl;
+  const endpoint = pathOrUrl.startsWith('http')
+    ? pathOrUrl
+    : `${API_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+  let token = getToken();
+  if (!token && getRefreshToken()) {
+    await tryRefreshAccessToken();
+    token = getToken();
+  }
+  const res = await fetch(endpoint, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Unable to load image');
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}

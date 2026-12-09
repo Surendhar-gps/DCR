@@ -38,6 +38,7 @@ public class NotificationService {
             String type,
             String message,
             Long resourceId,
+            Long reminderId,
             boolean seen,
             Instant createdAt
     ) {
@@ -52,7 +53,7 @@ public class NotificationService {
                 ));
     }
 
-    private Notification build(Long userId, String type, String message, Long resourceId) {
+    private Notification build(Long userId, String type, String message, Long resourceId, Long reminderId) {
         Notification notification = new Notification();
         notification.setUserId(userId);
         notification.setType(type);
@@ -60,6 +61,7 @@ public class NotificationService {
                 message.length() > 500 ? message.substring(0, 497) + "..." : message
         );
         notification.setResourceId(resourceId);
+        notification.setReminderId(reminderId);
         return notification;
     }
 
@@ -68,7 +70,7 @@ public class NotificationService {
         List<Notification> batch = userRepository.findAll()
                 .stream()
                 .filter(user -> !user.getId().equals(exceptUserId))
-                .map(user -> build(user.getId(), type, message, resourceId))
+                .map(user -> build(user.getId(), type, message, resourceId, null))
                 .toList();
 
         notificationRepository.saveAll(batch);
@@ -76,7 +78,19 @@ public class NotificationService {
 
     @Transactional
     public void notifyUser(Long userId, String type, String message, Long resourceId) {
-        notificationRepository.save(build(userId, type, message, resourceId));
+        notificationRepository.save(build(userId, type, message, resourceId, null));
+    }
+
+    @Transactional
+    public void notifyReminderUser(Long userId, Long reminderId, String message) {
+        notificationRepository.save(build(userId, "REMINDER", message, null, reminderId));
+    }
+
+    @Transactional
+    public void markReminderNotificationsRead(Long userId, Long reminderId) {
+        if (userId == null || reminderId == null) return;
+        notificationRepository.findByUserIdAndReminderIdAndSeenFalse(userId, reminderId)
+                .forEach(n -> n.setSeen(true));
     }
 
     @Transactional
@@ -107,7 +121,7 @@ public class NotificationService {
             String bannerColor2
     ) {
         if (user == null || user.getId() == null) return;
-        notificationRepository.save(build(user.getId(), type, message, resourceId));
+        notificationRepository.save(build(user.getId(), type, message, resourceId, null));
         emailService.sendHtmlEmail(
                 user.getEmail(),
                 user.getName(),
@@ -137,6 +151,7 @@ public class NotificationService {
                         n.getType(),
                         n.getMessage(),
                         n.getResourceId(),
+                        n.getReminderId(),
                         n.isSeen(),
                         AiDateTimeParser.toUtcInstant(n.getCreatedAt())
                 ))

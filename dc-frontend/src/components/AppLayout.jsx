@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, StickyNote } from 'lucide-react';
+import { executeEmailReminderDone, executeEmailReminderSnooze } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { usePwaInstall } from '../context/PwaInstallContext';
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { to: '/chat', label: 'Chat', Icon: ChatIcon },
   { to: '/spark-ai', label: 'Spark AI', Icon: SparklesIcon },
   { to: '/groups', label: 'Groups', Icon: GroupsIcon },
+  { to: '/notes', label: 'Notes', Icon: StickyNote },
   { to: '/reminders', label: 'Reminders', Icon: ReminderIcon },
   { to: '/profile', label: 'Profile', Icon: UserIcon },
 ];
@@ -78,6 +80,23 @@ function AppLayout() {
     setDrawerOpen(false);
     emitDataUpdate(['notifications', 'resources']);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    function onSwMessage(event) {
+      const msg = event.data;
+      if (!msg || msg.type !== 'REMINDER_PUSH_ACTION' || !msg.token) return;
+      const run =
+        msg.action === 'snooze'
+          ? executeEmailReminderSnooze(msg.token, msg.minutes || 10)
+          : executeEmailReminderDone(msg.token);
+      run
+        .then(() => emitDataUpdate(['reminders', 'notifications']))
+        .catch(() => {});
+    }
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, []);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;

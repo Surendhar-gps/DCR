@@ -39,6 +39,20 @@ public class JwtUtil {
 
     // Called on later requests: checks the signature and expiry, returns the contents.
     // Throws an exception if the token is fake, changed, or expired.
+    public String generateReminderActionToken(Long reminderId, Long userId, String action, long ttlMs) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject("reminder-action")
+                .claim("purpose", "REMINDER_ACTION")
+                .claim("reminderId", reminderId)
+                .claim("userId", userId)
+                .claim("action", action)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlMs))
+                .signWith(key)
+                .compact();
+    }
+
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(key)

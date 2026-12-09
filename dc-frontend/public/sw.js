@@ -65,21 +65,57 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const actions = [];
+  if (payload.doneToken) {
+    actions.push({ action: 'done', title: 'Mark as done' });
+  }
+  if (payload.snoozeToken) {
+    actions.push({ action: 'snooze', title: 'Snooze 10m' });
+  }
+
   event.waitUntil(
     self.registration.showNotification(payload.title || 'D-Office', {
       body: payload.body || '',
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      data: { url: payload.url || '/' },
+      actions,
+      data: {
+        url: payload.url || '/',
+        doneToken: payload.doneToken || null,
+        snoozeToken: payload.snoozeToken || null,
+      },
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || '/';
+  const data = event.notification?.data || {};
+  const action = event.action || '';
+  let targetUrl = data.url || '/';
+
+  if (action === 'done' && data.doneToken) {
+    targetUrl = `/reminders/done?token=${encodeURIComponent(data.doneToken)}`;
+  } else if (action === 'snooze' && data.snoozeToken) {
+    targetUrl = `/reminders/done?action=snooze&token=${encodeURIComponent(data.snoozeToken)}&minutes=10`;
+  }
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      if ((action === 'done' || action === 'snooze') && clientList.length > 0) {
+        const token = action === 'done' ? data.doneToken : data.snoozeToken;
+        if (token) {
+          clientList[0].postMessage({
+            type: 'REMINDER_PUSH_ACTION',
+            action,
+            token,
+            minutes: 10,
+          });
+          if ('focus' in clientList[0]) {
+            return clientList[0].focus();
+          }
+        }
+      }
       for (const client of clientList) {
         if ('focus' in client) {
           client.navigate?.(targetUrl);

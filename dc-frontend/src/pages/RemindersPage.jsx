@@ -1,5 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
-import { getReminders, createReminder, deleteReminder } from '../services/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import {
+  cancelReminder,
+  createReminder,
+  deleteReminder,
+  getReminders,
+  markReminderDone,
+  resendReminderDelivery,
+  snoozeReminder,
+  undoReminderDone,
+} from '../services/api';
 import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
@@ -21,6 +40,40 @@ function formatWhen(value) {
   });
 }
 
+function effectiveStatus(r) {
+  if (r.status) return r.status;
+  if (r.active) return 'ACTIVE';
+  return r.sentCount >= r.repeatCount ? 'EXPIRED' : 'CANCELLED';
+}
+
+function statusMeta(status) {
+  switch (status) {
+    case 'ACTIVE':
+      return { label: 'Active', badgeClass: 'mint' };
+    case 'DONE':
+      return { label: 'Done', badgeClass: 'done' };
+    case 'CANCELLED':
+      return { label: 'Cancelled', badgeClass: 'low' };
+    case 'EXPIRED':
+      return { label: 'Expired', badgeClass: 'amber' };
+    default:
+      return { label: status || 'Done', badgeClass: 'low' };
+  }
+}
+
+function deliveryStatusClass(status) {
+  switch ((status || '').toUpperCase()) {
+    case 'SENT':
+      return 'sent';
+    case 'FAILED':
+      return 'failed';
+    case 'SKIPPED':
+      return 'skipped';
+    default:
+      return 'pending';
+  }
+}
+
 export default function RemindersPage() {
   const toast = useToast();
   const [reminders, setReminders] = useState([]);
@@ -33,13 +86,13 @@ export default function RemindersPage() {
   const [taggedResources, setTaggedResources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [openDeliveries, setOpenDeliveries] = useState({});
   const [error, setError] = useState('');
 
   const load = useCallback(async ({ silent = false } = {}) => {
     try {
-      if (!silent) {
-        setLoading(true);
-      }
+      if (!silent) setLoading(true);
       const data = await getReminders();
       setReminders(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -47,9 +100,7 @@ export default function RemindersPage() {
         setError(err.message || 'Unable to load reminders.');
       }
     } finally {
-      if (!silent) {
-        setLoading(false);
-      }
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -58,9 +109,26 @@ export default function RemindersPage() {
   }, [load]);
 
   useAutoRefresh(() => load({ silent: true }), {
-    intervalMs: 8000,
+    intervalMs: 6000,
     scopes: ['reminders', 'notifications'],
   });
+
+  const { activeList, completedList } = useMemo(() => {
+    const active = [];
+    const completed = [];
+    for (const r of reminders) {
+      if (effectiveStatus(r) === 'ACTIVE') {
+        active.push(r);
+      } else {
+        completed.push(r);
+      }
+    }
+    return { activeList: active, completedList: completed };
+  }, [reminders]);
+
+  function replaceReminder(updated) {
+    setReminders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  }
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -101,18 +169,273 @@ export default function RemindersPage() {
     }
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm('Delete this reminder?')) return;
+  async function handleMarkDone(id) {
     try {
+      setBusyId(id);
+      const updated = await markReminderDone(id);
+      replaceReminder(updated);
+      emitDataUpdate(['reminders', 'notifications']);
+      toast.success('Reminder marked done. Remaining repeats cancelled.');
+    } catch (err) {
+      toast.error(err.message || 'Could not mark reminder as done.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUndo(id) {
+    try {
+      setBusyId(id);
+      const updated = await undoReminderDone(id);
+      replaceReminder(updated);
+      emitDataUpdate(['reminders', 'notifications']);
+      toast.success(
+        updated.active
+          ? 'Reminder reactivated for remaining repeats.'
+          : 'No future repeats left.'
+      );
+    } catch (err) {
+      toast.error(err.message || 'Could not undo completion.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCancel(id) {
+    try {
+      setBusyId(id);
+      const updated = await cancelReminder(id);
+      replaceReminder(updated);
+      emitDataUpdate(['reminders', 'notifications']);
+      toast.success('Reminder series cancelled.');
+    } catch (err) {
+      toast.error(err.message || 'Could not cancel reminder.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSnooze(id, preset) {
+    try {
+      setBusyId(id);
+      const updated = await snoozeReminder(id, { preset });
+      replaceReminder(updated);
+      emitDataUpdate(['reminders', 'notifications']);
+      toast.success('Reminder snoozed.');
+    } catch (err) {
+      toast.error(err.message || 'Could not snooze reminder.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResend(reminderId, deliveryId) {
+    try {
+      setBusyId(reminderId);
+      const updated = await resendReminderDelivery(reminderId, deliveryId);
+      replaceReminder(updated);
+      toast.success('Resend queued.');
+      window.setTimeout(() => load({ silent: true }), 2500);
+    } catch (err) {
+      toast.error(err.message || 'Could not resend delivery.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(id) {
+    if (!window.confirm('Delete this reminder permanently?')) return;
+    try {
+      setBusyId(id);
       await deleteReminder(id);
       setReminders((prev) => prev.filter((r) => r.id !== id));
-      emitDataUpdate(['reminders']);
+      emitDataUpdate(['reminders', 'notifications']);
       toast.success('Reminder deleted.');
     } catch (err) {
       const msg = err.message || 'Could not delete reminder.';
       setError(msg);
       toast.error(msg);
+    } finally {
+      setBusyId(null);
     }
+  }
+
+  function renderReminderCard(r) {
+    const status = effectiveStatus(r);
+    const meta = statusMeta(status);
+    const deliveries = Array.isArray(r.deliveries) ? r.deliveries : [];
+    const deliveriesOpen = Boolean(openDeliveries[r.id]);
+    const isBusy = busyId === r.id;
+
+    return (
+      <article className="dc-card reminder-item-card" key={r.id}>
+        <div className="reminder-card-main">
+          <div className="reminder-card-header">
+            <span className={`dc-badge ${meta.badgeClass}`}>{meta.label}</span>
+            <span className="dc-badge">
+              Sent {r.sentCount} / {r.repeatCount}
+            </span>
+            <strong
+              className={status !== 'ACTIVE' ? 'dc-strike' : ''}
+              style={{ fontSize: 16 }}
+            >
+              {r.title}
+            </strong>
+          </div>
+
+          {r.notes && (
+            <p className="reminder-card-notes">{r.notes}</p>
+          )}
+
+          <TaggedResourcePills resources={r.taggedResources} />
+
+          <div className="reminder-card-meta">
+            {status === 'ACTIVE'
+              ? `Next reminder: ${formatWhen(r.nextTriggerAt)}`
+              : status === 'DONE' && r.completedAt
+              ? `Done on ${formatWhen(r.completedAt)}`
+              : `Started: ${formatWhen(r.remindAt)}`}
+            {r.repeatCount > 1 && ` · Repeats every ${r.intervalMinutes} min`}
+            {' · App + Email + Push'}
+          </div>
+
+          <div className="reminder-card-actions">
+            {status === 'ACTIVE' && (
+              <>
+                <button
+                  type="button"
+                  className="dc-btn-done"
+                  disabled={isBusy}
+                  onClick={() => handleMarkDone(r.id)}
+                >
+                  <Check size={15} />
+                  Mark as done
+                </button>
+                <div className="reminder-snooze-group" role="group" aria-label="Snooze reminder">
+                  <span className="reminder-snooze-label">
+                    <Clock size={13} /> Snooze:
+                  </span>
+                  <button
+                    type="button"
+                    className="dc-btn-chip"
+                    disabled={isBusy}
+                    onClick={() => handleSnooze(r.id, '10m')}
+                  >
+                    10m
+                  </button>
+                  <button
+                    type="button"
+                    className="dc-btn-chip"
+                    disabled={isBusy}
+                    onClick={() => handleSnooze(r.id, '1h')}
+                  >
+                    1h
+                  </button>
+                  <button
+                    type="button"
+                    className="dc-btn-chip"
+                    disabled={isBusy}
+                    onClick={() => handleSnooze(r.id, 'tomorrow')}
+                  >
+                    Tomorrow
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="dc-btn-outline"
+                  disabled={isBusy}
+                  onClick={() => handleCancel(r.id)}
+                >
+                  <XCircle size={15} />
+                  Cancel
+                </button>
+              </>
+            )}
+
+            {status === 'DONE' && (
+              <button
+                type="button"
+                className="dc-btn-outline"
+                disabled={isBusy}
+                onClick={() => handleUndo(r.id)}
+              >
+                <RotateCcw size={15} />
+                Undo
+              </button>
+            )}
+
+            {deliveries.length > 0 && (
+              <button
+                type="button"
+                className="dc-btn-outline"
+                onClick={() =>
+                  setOpenDeliveries((prev) => ({ ...prev, [r.id]: !prev[r.id] }))
+                }
+              >
+                Delivery status ({deliveries.length})
+                {deliveriesOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="dc-btn-danger"
+              disabled={isBusy}
+              onClick={() => handleDelete(r.id)}
+            >
+              <Trash2 size={15} />
+              Delete
+            </button>
+          </div>
+
+          {deliveriesOpen && deliveries.length > 0 && (
+            <div className="reminder-deliveries-box">
+              {deliveries.map((d) => (
+                <div className="reminder-delivery-row" key={d.id}>
+                  <div className="reminder-delivery-info">
+                    <span className="reminder-delivery-occ">
+                      #{d.occurrenceNumber}/{r.repeatCount}
+                    </span>
+                    <span className="reminder-delivery-channel">{d.channel}</span>
+                    <span className={`reminder-delivery-pill ${deliveryStatusClass(d.status)}`}>
+                      {d.status}
+                    </span>
+                    {d.provider && (
+                      <span className="reminder-delivery-provider">via {d.provider}</span>
+                    )}
+                    {d.attemptedAt && (
+                      <span className="reminder-delivery-time">
+                        {formatWhen(d.attemptedAt)}
+                      </span>
+                    )}
+                    {d.lastError && (
+                      <span className="reminder-delivery-err" title={d.lastError}>
+                        {d.lastError}
+                      </span>
+                    )}
+                  </div>
+                  {(d.status === 'FAILED' || d.channel === 'EMAIL') &&
+                    status !== 'DONE' &&
+                    status !== 'CANCELLED' &&
+                    d.status !== 'SENT' &&
+                    d.status !== 'PENDING' && (
+                      <button
+                        type="button"
+                        className="dc-btn-chip"
+                        disabled={isBusy}
+                        onClick={() => handleResend(r.id, d.id)}
+                      >
+                        <RefreshCw size={12} />
+                        Resend
+                      </button>
+                    )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+    );
   }
 
   return (
@@ -121,7 +444,9 @@ export default function RemindersPage() {
         <div>
           <span className="dc-eyebrow">ALERTS & SCHEDULING</span>
           <h1>Reminders</h1>
-          <p>Set scheduled reminders with repeat count — sends both in-app notifications and email reminders.</p>
+          <p>
+            Set scheduled reminders with repeat count — sends in-app, email, and push notifications with delivery tracking.
+          </p>
         </div>
       </div>
 
@@ -211,53 +536,24 @@ export default function RemindersPage() {
           </button>
         </form>
 
-        <section>
-          <h3 style={{ margin: '0 0 12px' }}>Scheduled Reminders ({reminders.length})</h3>
+        <section className="reminders-list-col">
+          <h3 style={{ margin: '0 0 12px' }}>Active Reminders ({activeList.length})</h3>
           {loading ? (
-            <p style={{ color: '#536675', fontSize: 14 }}>Loading reminders...</p>
-          ) : reminders.length ? (
-            reminders.map((r) => (
-              <article className="dc-card reminder-item-card" key={r.id}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className={`dc-badge ${r.active ? 'mint' : 'low'}`}>
-                      {r.active ? 'Active' : 'Completed'}
-                    </span>
-                    <span className="dc-badge">
-                      Sent {r.sentCount} / {r.repeatCount}
-                    </span>
-                    <strong className={!r.active ? 'dc-strike' : ''} style={{ fontSize: 16 }}>
-                      {r.title}
-                    </strong>
-                  </div>
-
-                  {r.notes && (
-                    <p style={{ margin: '8px 0 4px', fontSize: 13.5, color: '#314452' }}>
-                      {r.notes}
-                    </p>
-                  )}
-
-                  <TaggedResourcePills resources={r.taggedResources} />
-
-                  <div style={{ marginTop: 8, fontSize: 12, color: '#536675' }}>
-                    {r.active ? `Next reminder: ${formatWhen(r.nextTriggerAt)}` : `Started: ${formatWhen(r.remindAt)}`}
-                    {r.repeatCount > 1 && ` · Repeats every ${r.intervalMinutes} min`}
-                    {' · App + Email'}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="dc-btn-danger"
-                  onClick={() => handleDelete(r.id)}
-                >
-                  Delete
-                </button>
-              </article>
-            ))
+            <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading reminders...</p>
+          ) : activeList.length ? (
+            activeList.map(renderReminderCard)
           ) : (
-            <div className="dc-card" style={{ padding: 26, textAlign: 'center', color: '#536675' }}>
-              No reminders scheduled yet. Create one on the left to receive in-app and email alerts.
+            <div className="dc-card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', marginBottom: 20 }}>
+              No active reminders scheduled. Create one on the left to receive alerts.
+            </div>
+          )}
+
+          {completedList.length > 0 && (
+            <div className="reminders-completed-section">
+              <h3 style={{ margin: '18px 0 12px' }}>
+                Completed & Stopped ({completedList.length})
+              </h3>
+              {completedList.map(renderReminderCard)}
             </div>
           )}
         </section>
