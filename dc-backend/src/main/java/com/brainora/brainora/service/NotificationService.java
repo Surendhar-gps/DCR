@@ -40,6 +40,8 @@ public class NotificationService {
             Long resourceId,
             Long reminderId,
             Long groupId,
+            String senderName,
+            String senderAvatarUrl,
             boolean seen,
             Instant createdAt
     ) {
@@ -54,7 +56,7 @@ public class NotificationService {
                 ));
     }
 
-    private Notification build(Long userId, String type, String message, Long resourceId, Long reminderId, Long groupId) {
+    private Notification build(Long userId, String type, String message, Long resourceId, Long reminderId, Long groupId, Long senderId) {
         Notification notification = new Notification();
         notification.setUserId(userId);
         notification.setType(type);
@@ -64,6 +66,7 @@ public class NotificationService {
         notification.setResourceId(resourceId);
         notification.setReminderId(reminderId);
         notification.setGroupId(groupId);
+        notification.setSenderId(senderId);
         return notification;
     }
 
@@ -72,7 +75,7 @@ public class NotificationService {
         List<Notification> batch = userRepository.findAll()
                 .stream()
                 .filter(user -> !user.getId().equals(exceptUserId))
-                .map(user -> build(user.getId(), type, message, resourceId, null, null))
+                .map(user -> build(user.getId(), type, message, resourceId, null, null, exceptUserId))
                 .toList();
 
         notificationRepository.saveAll(batch);
@@ -80,12 +83,12 @@ public class NotificationService {
 
     @Transactional
     public void notifyUser(Long userId, String type, String message, Long resourceId) {
-        notificationRepository.save(build(userId, type, message, resourceId, null, null));
+        notificationRepository.save(build(userId, type, message, resourceId, null, null, null));
     }
 
     @Transactional
     public void notifyReminderUser(Long userId, Long reminderId, String message) {
-        notificationRepository.save(build(userId, "REMINDER", message, null, reminderId, null));
+        notificationRepository.save(build(userId, "REMINDER", message, null, reminderId, null, null));
     }
 
     @Transactional
@@ -139,8 +142,26 @@ public class NotificationService {
             String bannerColor1,
             String bannerColor2
     ) {
+        notifyGroupUserWithEmail(user, type, message, resourceId, groupId, null, emailSubject, emailHeading, ctaLabel, ctaPath, bannerColor1, bannerColor2);
+    }
+
+    @Transactional
+    public void notifyGroupUserWithEmail(
+            User user,
+            String type,
+            String message,
+            Long resourceId,
+            Long groupId,
+            Long senderId,
+            String emailSubject,
+            String emailHeading,
+            String ctaLabel,
+            String ctaPath,
+            String bannerColor1,
+            String bannerColor2
+    ) {
         if (user == null || user.getId() == null) return;
-        notificationRepository.save(build(user.getId(), type, message, resourceId, null, groupId));
+        notificationRepository.save(build(user.getId(), type, message, resourceId, null, groupId, senderId));
         emailService.sendHtmlEmail(
                 user.getEmail(),
                 user.getName(),
@@ -162,19 +183,33 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public List<NotificationView> list(String email) {
-        return notificationRepository
-                .findTop50ByUserIdOrderByCreatedAtDesc(userId(email))
-                .stream()
-                .map(n -> new NotificationView(
-                        n.getId(),
-                        n.getType(),
-                        n.getMessage(),
-                        n.getResourceId(),
-                        n.getReminderId(),
-                        n.getGroupId(),
-                        n.isSeen(),
-                        AiDateTimeParser.toUtcInstant(n.getCreatedAt())
-                ))
+        List<Notification> rows = notificationRepository.findTop50ByUserIdOrderByCreatedAtDesc(userId(email));
+        List<Long> senderIds = rows.stream()
+                .map(Notification::getSenderId)
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        java.util.Map<Long, User> senders = senderIds.isEmpty()
+                ? java.util.Map.of()
+                : userRepository.findAllById(senderIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
+
+        return rows.stream()
+                .map(n -> {
+                    User sender = n.getSenderId() != null ? senders.get(n.getSenderId()) : null;
+                    return new NotificationView(
+                            n.getId(),
+                            n.getType(),
+                            n.getMessage(),
+                            n.getResourceId(),
+                            n.getReminderId(),
+                            n.getGroupId(),
+                            sender != null ? sender.getName() : null,
+                            sender != null ? UserProfileService.buildAvatarUrl(sender) : null,
+                            n.isSeen(),
+                            AiDateTimeParser.toUtcInstant(n.getCreatedAt())
+                    );
+                })
                 .toList();
     }
 

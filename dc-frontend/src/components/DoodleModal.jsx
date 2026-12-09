@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eraser, Highlighter, Pen, Redo2, RotateCcw, Trash2, Undo2, X } from 'lucide-react';
+import Modal from './Modal';
 
 const CANVAS_W = 800;
 const CANVAS_H = 460;
@@ -176,14 +177,13 @@ export default function DoodleModal({ open, initialStrokes = null, onClose, onSa
   }
 
   return (
-    <div className="dc-modal-backdrop" onClick={onClose}>
-      <div
-        className="dc-card dc-modal-card doodle-modal-card"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Doodle canvas"
-      >
+    <Modal
+      open={open}
+      onClose={onClose}
+      className="doodle-modal-card"
+      ariaLabel="Doodle canvas"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="doodle-modal-head">
           <div>
             <h3>Doodle Canvas</h3>
@@ -320,6 +320,6 @@ export default function DoodleModal({ open, initialStrokes = null, onClose, onSa
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

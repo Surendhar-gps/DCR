@@ -154,10 +154,11 @@ public class GroupController {
     public ResponseEntity<GroupService.GroupDetail> uploadBanner(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "thumb", required = false) MultipartFile thumb,
             @RequestHeader(value = HDR_TOKEN, required = false) String groupToken,
             Authentication authentication
     ) {
-        GroupService.GroupDetail updated = groupService.uploadBanner(authentication.getName(), id, file, groupToken);
+        GroupService.GroupDetail updated = groupService.uploadBanner(authentication.getName(), id, file, thumb, groupToken);
         return withRefreshedToken(updated, updated.refreshedGroupToken());
     }
 

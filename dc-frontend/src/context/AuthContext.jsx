@@ -8,6 +8,7 @@ import {
   tryRefreshAccessToken,
   unlockAppWithCode,
   clearAvatarBlobCache,
+  getMyProfile,
   SESSION_UNLOCK_KEY,
 } from '../services/api';
 
@@ -76,6 +77,14 @@ function buildUserObject(data) {
       data?.user?.avatarUrl ||
       data?.user?.profileImage ||
       '',
+    profileImageLarge:
+      data?.avatarLargeUrl ||
+      data?.user?.avatarLargeUrl ||
+      data?.avatarUrl ||
+      data?.profileImage ||
+      data?.user?.avatarUrl ||
+      data?.user?.profileImage ||
+      '',
   };
 }
 
@@ -107,6 +116,16 @@ export function AuthProvider({ children }) {
       }
       if (!isTokenExpiringSoon(getToken()) && loadUser()) {
         if (active) setAuthLoading(false);
+        try {
+          const fresh = await getMyProfile();
+          if (active && fresh) {
+            const u = buildUserObject(fresh);
+            localStorage.setItem(USER_KEY, JSON.stringify(u));
+            setUser(u);
+          }
+        } catch {
+          // Non-fatal background sync
+        }
         return;
       }
       const data = await tryRefreshAccessToken();
@@ -163,6 +182,12 @@ export function AuthProvider({ children }) {
         mobile: updates.mobile ?? current.mobile ?? '',
         profileImage:
           updates.profileImage ?? current.profileImage ?? '',
+        profileImageLarge:
+          updates.profileImageLarge ??
+          updates.profileImage ??
+          current.profileImageLarge ??
+          current.profileImage ??
+          '',
       };
       localStorage.setItem(USER_KEY, JSON.stringify(next));
       return next;

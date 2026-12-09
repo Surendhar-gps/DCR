@@ -880,14 +880,103 @@ export async function setGroupPrivacy(groupId, privateGroup) {
   return res;
 }
 
-export function uploadGroupBanner(groupId, file) {
+export function resolveSafeMediaUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('blob:') || /^data:image\/(png|jpeg|webp);base64,/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/api/')) {
+    return `${API_URL}${trimmed}`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const apiOrigin = new URL(API_URL, window.location.origin).origin;
+    if (
+      parsed.origin === apiOrigin ||
+      parsed.origin === window.location.origin ||
+      (parsed.protocol === 'https:' && parsed.hostname.endsWith('.cloudinary.com')) ||
+      parsed.protocol === 'https:'
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+export function uploadGroupBanner(groupId, file, thumbFile = null, onProgress = null) {
   const formData = new FormData();
   formData.append('file', file);
-  return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
-    method: 'POST',
-    auth: true,
-    groupId,
-    body: formData,
+  if (thumbFile) {
+    formData.append('thumb', thumbFile);
+  }
+  if (typeof onProgress !== 'function') {
+    return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
+      method: 'POST',
+      auth: true,
+      groupId,
+      body: formData,
+    });
+  }
+
+  return new Promise((resolve, reject) => {
+    const sendXhr = (jwt, retried = false) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_URL}/api/groups/${encodeURIComponent(groupId)}/banner`);
+      if (jwt) xhr.setRequestHeader('Authorization', `Bearer ${jwt}`);
+      const gt = getGroupAccessToken(groupId);
+      if (gt) xhr.setRequestHeader('X-Group-Access-Token', gt);
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          onProgress(Math.round((ev.loaded / ev.total) * 100));
+        }
+      };
+
+      xhr.onload = async () => {
+        let data = null;
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          data = xhr.responseText;
+        }
+        if (xhr.status === 401 && !retried && getRefreshToken()) {
+          const refreshed = await tryRefreshAccessToken();
+          if (refreshed?.token) {
+            sendXhr(refreshed.token, true);
+            return;
+          }
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const refreshedGroupToken = xhr.getResponseHeader('X-Refreshed-Group-Token');
+          if (refreshedGroupToken) {
+            setGroupAccessToken(groupId, refreshedGroupToken);
+          }
+          resolve(data);
+          return;
+        }
+        const msg =
+          typeof data === 'object' && data !== null
+            ? data.message || data.error || data.detail
+            : data;
+        reject(httpError(msg || `Banner upload failed (${xhr.status})`, xhr.status, data));
+      };
+
+      xhr.onerror = () => reject(new Error('Network error while uploading banner.'));
+      xhr.ontimeout = () => reject(new Error('Banner upload timed out.'));
+      xhr.timeout = 60000;
+      xhr.send(formData);
+    };
+
+    const jwt = getToken();
+    if (!jwt && getRefreshToken()) {
+      tryRefreshAccessToken().then((r) => sendXhr(r?.token || '', true));
+    } else {
+      sendXhr(jwt, false);
+    }
   });
 }
 
@@ -1106,9 +1195,12 @@ export function updateMyProfile({ name, mobile }) {
   });
 }
 
-export function uploadUserAvatar(file) {
+export function uploadUserAvatar(file, thumbFile = null) {
   const formData = new FormData();
   formData.append('file', file);
+  if (thumbFile) {
+    formData.append('thumb', thumbFile);
+  }
   return request('/api/users/me/avatar', {
     method: 'POST',
     auth: true,

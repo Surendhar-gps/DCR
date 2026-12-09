@@ -1,5 +1,17 @@
-import { useEffect, useState } from 'react';
-import { fetchAuthorizedAvatarUrl } from '../services/api';
+import { memo, useEffect, useState } from 'react';
+import { fetchAuthorizedAvatarUrl, resolveSafeMediaUrl } from '../services/api';
+
+const SIZE_MAP = {
+  xs: 22,
+  sm: 28,
+  md: 40,
+  lg: 84,
+};
+
+function resolveSize(size) {
+  if (typeof size === 'number' && Number.isFinite(size)) return size;
+  return SIZE_MAP[size] || 32;
+}
 
 function computeInitials(name) {
   const clean = (name || '').trim();
@@ -9,52 +21,54 @@ function computeInitials(name) {
   return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
 }
 
-export default function Avatar({
+function isLegacyProtectedAvatar(rawSrc) {
+  return typeof rawSrc === 'string' && /^(\/api\/users\/\d+\/avatar)/.test(rawSrc.trim());
+}
+
+function AvatarComponent({
   src,
   name = 'User',
-  size = 32,
+  size = 'sm',
   className = '',
   alt,
 }) {
-  const [resolvedUrl, setResolvedUrl] = useState(() =>
-    src && (src.startsWith('data:') || src.startsWith('blob:')) ? src : ''
-  );
+  const px = resolveSize(size);
+  const safeDirectUrl = isLegacyProtectedAvatar(src) ? '' : resolveSafeMediaUrl(src);
+  const [legacyBlobUrl, setLegacyBlobUrl] = useState('');
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
-    let active = true;
     setImgFailed(false);
-    if (!src) {
-      setResolvedUrl('');
+    if (!isLegacyProtectedAvatar(src)) {
+      setLegacyBlobUrl('');
       return undefined;
     }
-    if (src.startsWith('data:') || src.startsWith('blob:')) {
-      setResolvedUrl(src);
-      return undefined;
-    }
+    let active = true;
     fetchAuthorizedAvatarUrl(src).then((url) => {
-      if (active) {
-        setResolvedUrl(url || '');
-      }
+      if (active) setLegacyBlobUrl(url || '');
     });
     return () => {
       active = false;
     };
   }, [src]);
 
+  const finalSrc = safeDirectUrl || legacyBlobUrl;
   const initials = computeInitials(name);
   const style = {
-    width: `${size}px`,
-    height: `${size}px`,
-    fontSize: `${Math.max(11, Math.round(size * 0.4))}px`,
+    width: `${px}px`,
+    height: `${px}px`,
+    fontSize: `${Math.max(10, Math.round(px * 0.4))}px`,
   };
 
-  if (resolvedUrl && !imgFailed) {
+  if (finalSrc && !imgFailed) {
     return (
       <img
-        src={resolvedUrl}
+        src={finalSrc}
+        width={px}
+        height={px}
         alt={alt || `${name} avatar`}
         loading="lazy"
+        decoding="async"
         className={`dc-avatar dc-avatar-img${className ? ` ${className}` : ''}`}
         style={style}
         onError={() => setImgFailed(true)}
@@ -72,3 +86,6 @@ export default function Avatar({
     </span>
   );
 }
+
+const Avatar = memo(AvatarComponent);
+export default Avatar;

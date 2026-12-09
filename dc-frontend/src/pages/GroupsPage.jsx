@@ -37,7 +37,9 @@ import { useToast } from '../context/ToastContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import GroupBanner from '../components/GroupBanner';
+import BannerCropModal from '../components/BannerCropModal';
 import Avatar from '../components/Avatar';
+import Modal from '../components/Modal';
 import { EyeIcon, EyeOffIcon } from '../components/icons';
 import { emitDataUpdate, useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
@@ -168,11 +170,18 @@ export default function GroupsPage() {
   const [newPrivateGroup, setNewPrivateGroup] = useState(false);
   const [newBannerColor, setNewBannerColor] = useState('');
 
-  // Custom banner upload / 3:1 preview modal
-  const [bannerModalOpen, setBannerModalOpen] = useState(false);
-  const [bannerFile, setBannerFile] = useState(null);
-  const [bannerPreviewUrl, setBannerPreviewUrl] = useState('');
+  // Custom banner upload / 3:1 crop modal
+  const [bannerCropSrc, setBannerCropSrc] = useState('');
   const [bannerBusy, setBannerBusy] = useState(false);
+
+  useEffect(() => {
+    const src = bannerCropSrc;
+    return () => {
+      if (src && src.startsWith('blob:')) {
+        URL.revokeObjectURL(src);
+      }
+    };
+  }, [bannerCropSrc]);
 
   // Join by code
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -568,37 +577,39 @@ export default function GroupsPage() {
 
   function handleSelectBannerFile(e) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
       toast.error('Please select a PNG, JPG, or WEBP banner image.');
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Banner image must not exceed 2 MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Banner image must not exceed 5 MB.');
       return;
     }
-    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
-    setBannerFile(file);
-    setBannerPreviewUrl(URL.createObjectURL(file));
-    setBannerModalOpen(true);
-    e.target.value = '';
+    setBannerCropSrc(URL.createObjectURL(file));
   }
 
-  async function handleConfirmBannerUpload() {
-    if (!detail || !bannerFile || bannerBusy) return;
+  async function handleSaveCroppedBanner({ fullFile, thumbFile, onProgress }) {
+    if (!detail || !fullFile || bannerBusy) return;
+    setBannerBusy(true);
     try {
-      setBannerBusy(true);
-      const updated = await uploadGroupBanner(detail.id, bannerFile);
+      const updated = await uploadGroupBanner(detail.id, fullFile, thumbFile, onProgress);
       setDetail(updated);
       await loadListAndUsers({ silent: true });
-      setBannerModalOpen(false);
-      if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
-      setBannerPreviewUrl('');
-      setBannerFile(null);
+      emitDataUpdate(['groups']);
+      setBannerCropSrc('');
       toast.success('Group banner updated.');
     } catch (err) {
-      if (!handleLockedApiError(err, handleConfirmBannerUpload, { groupId: detail.id, groupName: detail.name })) {
+      setBannerCropSrc('');
+      if (
+        !handleLockedApiError(
+          err,
+          () => handleSaveCroppedBanner({ fullFile, thumbFile, onProgress }),
+          { groupId: detail.id, groupName: detail.name }
+        )
+      ) {
         toast.error(err?.message || 'Unable to upload banner.');
       }
     } finally {
@@ -954,7 +965,7 @@ export default function GroupsPage() {
                         onClick={() => bannerInputRef.current?.click()}
                         disabled={bannerBusy}
                         aria-label="Upload custom banner"
-                        title="Upload custom 3:1 banner (max 2 MB)"
+                        title="Upload custom 3:1 banner (max 5 MB)"
                       >
                         <ImagePlus size={16} />
                         <span className="group-banner-btn-label">Banner</span>
@@ -1273,12 +1284,21 @@ export default function GroupsPage() {
                       </div>
 
                       <div className="dc-inline-avatar-row" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6, flexWrap: 'wrap' }}>
-                        <Avatar src={task.createdByAvatarUrl} name={task.createdByName} size={20} />
+                        <Avatar src={task.createdByAvatarUrl} name={task.createdByName} size="xs" />
                         <span style={{ overflowWrap: 'anywhere' }}>
                           Posted by {task.createdByName}
-                          {task.assignees?.length > 0 &&
-                            ` · Assigned to: ${task.assignees.map((a) => a.name).join(', ')}`}
                         </span>
+                        {task.assignees?.length > 0 && (
+                          <div className="group-assignees-chips" aria-label="Task assignees">
+                            <span style={{ color: 'var(--text-muted)' }}>· Assigned to:</span>
+                            {task.assignees.map((a) => (
+                              <span key={a.id || a.name} className="group-assignee-chip">
+                                <Avatar src={a.avatarUrl} name={a.name} size={18} />
+                                <span>{a.name}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {task.description && (
@@ -1406,278 +1426,220 @@ export default function GroupsPage() {
       </div>
 
       {/* Create Group Modal / Bottom Sheet */}
-      {showCreate && (
-        <div
-          className="dc-modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !creatingGroup) {
-              setShowCreate(false);
-            }
-          }}
-        >
-          <form
-            className="dc-modal-card group-create-modal"
-            onSubmit={handleCreateGroup}
-            aria-label="Create New Group"
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Create New Group</h3>
-              <button
-                type="button"
-                className="dc-icon-close"
-                aria-label="Close create group modal"
-                onClick={() => setShowCreate(false)}
-                disabled={creatingGroup}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gap: 12 }}>
-              <input
-                className="dc-input"
-                placeholder="Group / Classroom name *"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                required
-              />
-              <textarea
-                className="dc-textarea"
-                rows={2}
-                placeholder="Description (optional)"
-                value={newGroupDesc}
-                onChange={(e) => setNewGroupDesc(e.target.value)}
-              />
-              <div className="reminder-row-2">
-                <label className="reminder-field">
-                  <span>Banner Color Theme</span>
-                  <select
-                    className="dc-select"
-                    value={newBannerColor}
-                    onChange={(e) => setNewBannerColor(e.target.value)}
-                  >
-                    <option value="">Unique Auto-Generated</option>
-                    <option value="blue">Blue</option>
-                    <option value="indigo">Indigo</option>
-                    <option value="teal">Teal</option>
-                    <option value="emerald">Emerald</option>
-                    <option value="purple">Purple</option>
-                    <option value="rose">Rose</option>
-                    <option value="amber">Amber</option>
-                    <option value="slate">Slate</option>
-                  </select>
-                </label>
-                <label className="user-picker-item" style={{ alignSelf: 'end', minHeight: 44 }}>
-                  <input
-                    type="checkbox"
-                    checked={newPrivateGroup}
-                    onChange={(e) => setNewPrivateGroup(e.target.checked)}
-                  />
-                  <span>Private group (requires login code)</span>
-                </label>
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: 13, marginBottom: 8 }}>
-                  Select Registered Users to Add
-                </strong>
-                <UserPickerList
-                  users={allUsers}
-                  selectedIds={newMemberIds}
-                  loading={usersLoading}
-                  onToggle={(id) => toggleId(newMemberIds, setNewMemberIds, id)}
-                  emptyMessage="No other registered users yet. Share the join link or QR code instead."
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button
-                  type="button"
-                  className="dc-btn-secondary"
-                  onClick={() => setShowCreate(false)}
-                  disabled={creatingGroup}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="dc-btn-primary" disabled={creatingGroup}>
-                  {creatingGroup ? 'Creating...' : 'Create Group'}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Private Group Unlock Modal */}
-      {unlockModal.open && (
-        <div
-          className="dc-modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !unlockModal.loading) {
-              setUnlockModal((prev) => ({ ...prev, open: false }));
-              pendingRetryRef.current = null;
-            }
-          }}
-        >
-          <div
-            className="dc-modal-card group-unlock-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Unlock Private Group"
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span className="group-list-lock-pill">
-                <Lock size={13} />
-                Private Group
-              </span>
-              <button
-                type="button"
-                className="dc-icon-close"
-                aria-label="Cancel unlock"
-                onClick={() => {
-                  setUnlockModal((prev) => ({ ...prev, open: false }));
-                  pendingRetryRef.current = null;
-                }}
-                disabled={unlockModal.loading}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <h3 style={{ margin: '6px 0 6px' }}>
-              {unlockModal.groupName || 'Unlock Private Group'}
-            </h3>
-            <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {unlockModal.mode === 'join'
-                ? 'This is a private group. Enter your login code to join and view it.'
-                : 'This is a private group. Enter your login code to continue.'}
-            </p>
-
-            <form onSubmit={handleUnlockSubmit}>
-              <label className="app-lock-input-wrap" style={{ marginBottom: 12 }}>
-                <input
-                  type={showUnlockCode ? 'text' : 'password'}
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="one-time-code"
-                  maxLength={8}
-                  placeholder="Enter 4–8 digit login code"
-                  value={unlockCode}
-                  onChange={(e) => setUnlockCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  autoFocus
-                  required
-                />
-                <button
-                  type="button"
-                  className="app-lock-toggle"
-                  aria-label={showUnlockCode ? 'Hide login code' : 'Show login code'}
-                  onClick={() => setShowUnlockCode((v) => !v)}
-                >
-                  {showUnlockCode ? <EyeIcon /> : <EyeOffIcon />}
-                </button>
-              </label>
-
-              {unlockModal.error && (
-                <div className="app-lock-error" role="alert" style={{ marginBottom: 12 }}>
-                  {unlockModal.error}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="dc-btn-secondary"
-                  disabled={unlockModal.loading}
-                  onClick={() => {
-                    setUnlockModal((prev) => ({ ...prev, open: false }));
-                    pendingRetryRef.current = null;
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="dc-btn-primary"
-                  disabled={unlockModal.loading || unlockCode.length < 4}
-                >
-                  {unlockModal.loading
-                    ? 'Verifying...'
-                    : unlockModal.mode === 'join'
-                    ? 'Verify & Join'
-                    : 'Unlock Group'}
-                </button>
-              </div>
-            </form>
-
-            <div className="app-lock-forgot" style={{ marginTop: 14 }}>
-              <button
-                type="button"
-                className="app-lock-forgot-btn"
-                onClick={() => {
-                  logout();
-                  navigate('/login', { replace: true });
-                }}
-              >
-                Forgot code? Log out and sign in with password
-              </button>
-            </div>
+      <Modal
+        open={showCreate}
+        onClose={() => {
+          if (!creatingGroup) setShowCreate(false);
+        }}
+        busy={creatingGroup}
+        className="group-create-modal"
+        ariaLabel="Create New Group"
+      >
+        <form onSubmit={handleCreateGroup} style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <h3 style={{ margin: 0 }}>Create New Group</h3>
+            <button
+              type="button"
+              className="dc-icon-close"
+              aria-label="Close create group modal"
+              onClick={() => setShowCreate(false)}
+              disabled={creatingGroup}
+            >
+              <X size={16} />
+            </button>
           </div>
-        </div>
-      )}
 
-      {/* Custom Banner Preview Modal */}
-      {bannerModalOpen && (
-        <div
-          className="dc-modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !bannerBusy) {
-              setBannerModalOpen(false);
-            }
-          }}
-        >
-          <div className="dc-modal-card" style={{ maxWidth: 540 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>Banner Preview (3:1 Crop)</h3>
-              <button
-                type="button"
-                className="dc-icon-close"
-                aria-label="Close banner preview"
-                onClick={() => setBannerModalOpen(false)}
-                disabled={bannerBusy}
-              >
-                <X size={16} />
-              </button>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <input
+              className="dc-input"
+              placeholder="Group / Classroom name *"
+              value={newGroupName}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              required
+            />
+            <textarea
+              className="dc-textarea"
+              rows={2}
+              placeholder="Description (optional)"
+              value={newGroupDesc}
+              onChange={(e) => setNewGroupDesc(e.target.value)}
+            />
+            <div className="reminder-row-2">
+              <label className="reminder-field">
+                <span>Banner Color Theme</span>
+                <select
+                  className="dc-select"
+                  value={newBannerColor}
+                  onChange={(e) => setNewBannerColor(e.target.value)}
+                >
+                  <option value="">Unique Auto-Generated</option>
+                  <option value="blue">Blue</option>
+                  <option value="indigo">Indigo</option>
+                  <option value="teal">Teal</option>
+                  <option value="emerald">Emerald</option>
+                  <option value="purple">Purple</option>
+                  <option value="rose">Rose</option>
+                  <option value="amber">Amber</option>
+                  <option value="slate">Slate</option>
+                </select>
+              </label>
+              <label className="user-picker-item" style={{ alignSelf: 'end', minHeight: 44 }}>
+                <input
+                  type="checkbox"
+                  checked={newPrivateGroup}
+                  onChange={(e) => setNewPrivateGroup(e.target.checked)}
+                />
+                <span>Private group (requires login code)</span>
+              </label>
             </div>
-            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-              Preview how your custom image fills the 3:1 group banner before saving.
-            </p>
-            <div className="group-banner-preview-box">
-              {bannerPreviewUrl && (
-                <img src={bannerPreviewUrl} alt="Group banner 3:1 preview" />
-              )}
+            <div>
+              <strong style={{ display: 'block', fontSize: 13, marginBottom: 8 }}>
+                Select Registered Users to Add
+              </strong>
+              <UserPickerList
+                users={allUsers}
+                selectedIds={newMemberIds}
+                loading={usersLoading}
+                onToggle={(id) => toggleId(newMemberIds, setNewMemberIds, id)}
+                emptyMessage="No other registered users yet. Share the join link or QR code instead."
+              />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
               <button
                 type="button"
                 className="dc-btn-secondary"
-                onClick={() => setBannerModalOpen(false)}
-                disabled={bannerBusy}
+                onClick={() => setShowCreate(false)}
+                disabled={creatingGroup}
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                className="dc-btn-primary"
-                onClick={handleConfirmBannerUpload}
-                disabled={bannerBusy}
-              >
-                {bannerBusy ? 'Saving...' : 'Save Banner'}
+              <button type="submit" className="dc-btn-primary" disabled={creatingGroup}>
+                {creatingGroup ? 'Creating...' : 'Create Group'}
               </button>
             </div>
           </div>
+        </form>
+      </Modal>
+
+      {/* Private Group Unlock Modal */}
+      <Modal
+        open={unlockModal.open}
+        onClose={() => {
+          if (!unlockModal.loading) {
+            setUnlockModal((prev) => ({ ...prev, open: false }));
+            pendingRetryRef.current = null;
+          }
+        }}
+        busy={unlockModal.loading}
+        className="group-unlock-modal"
+        ariaLabel="Unlock Private Group"
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <span className="group-list-lock-pill">
+            <Lock size={13} />
+            Private Group
+          </span>
+          <button
+            type="button"
+            className="dc-icon-close"
+            aria-label="Cancel unlock"
+            onClick={() => {
+              setUnlockModal((prev) => ({ ...prev, open: false }));
+              pendingRetryRef.current = null;
+            }}
+            disabled={unlockModal.loading}
+          >
+            <X size={16} />
+          </button>
         </div>
-      )}
+
+        <h3 style={{ margin: '6px 0 6px' }}>
+          {unlockModal.groupName || 'Unlock Private Group'}
+        </h3>
+        <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          {unlockModal.mode === 'join'
+            ? 'This is a private group. Enter your login code to join and view it.'
+            : 'This is a private group. Enter your login code to continue.'}
+        </p>
+
+        <form onSubmit={handleUnlockSubmit}>
+          <label className="app-lock-input-wrap" style={{ marginBottom: 12 }}>
+            <input
+              type={showUnlockCode ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={8}
+              placeholder="Enter 4–8 digit login code"
+              value={unlockCode}
+              onChange={(e) => setUnlockCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              autoFocus
+              required
+            />
+            <button
+              type="button"
+              className="app-lock-toggle"
+              aria-label={showUnlockCode ? 'Hide login code' : 'Show login code'}
+              onClick={() => setShowUnlockCode((v) => !v)}
+            >
+              {showUnlockCode ? <EyeIcon /> : <EyeOffIcon />}
+            </button>
+          </label>
+
+          {unlockModal.error && (
+            <div className="app-lock-error" role="alert" style={{ marginBottom: 12 }}>
+              {unlockModal.error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="dc-btn-secondary"
+              disabled={unlockModal.loading}
+              onClick={() => {
+                setUnlockModal((prev) => ({ ...prev, open: false }));
+                pendingRetryRef.current = null;
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="dc-btn-primary"
+              disabled={unlockModal.loading || unlockCode.length < 4}
+            >
+              {unlockModal.loading
+                ? 'Verifying...'
+                : unlockModal.mode === 'join'
+                ? 'Verify & Join'
+                : 'Unlock Group'}
+            </button>
+          </div>
+        </form>
+
+        <div className="app-lock-forgot" style={{ marginTop: 14 }}>
+          <button
+            type="button"
+            className="app-lock-forgot-btn"
+            onClick={() => {
+              logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            Forgot code? Log out and sign in with password
+          </button>
+        </div>
+      </Modal>
+
+      {/* Custom Banner Crop & Upload Modal */}
+      <BannerCropModal
+        imageSrc={bannerCropSrc}
+        onCancel={() => {
+          if (!bannerBusy) setBannerCropSrc('');
+        }}
+        onSave={handleSaveCroppedBanner}
+      />
     </main>
   );
 }

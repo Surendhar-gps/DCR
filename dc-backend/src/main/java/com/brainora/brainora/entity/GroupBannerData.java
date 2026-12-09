@@ -23,6 +23,16 @@ public class GroupBannerData {
     @Column(name = "data", nullable = false, columnDefinition = "bytea")
     private byte[] data;
 
+    @Column(name = "thumb_content_type", length = 80)
+    private String thumbContentType;
+
+    @JdbcTypeCode(SqlTypes.VARBINARY)
+    @Column(name = "thumb_data", columnDefinition = "bytea")
+    private byte[] thumbData;
+
+    @Column(name = "version")
+    private Long version = 1L;
+
     protected GroupBannerData() {
     }
 
@@ -32,7 +42,24 @@ public class GroupBannerData {
         this.data = data;
     }
 
+    public GroupBannerData(Long groupId, String contentType, byte[] data, String thumbContentType, byte[] thumbData, long version) {
+        this.groupId = groupId;
+        this.contentType = contentType;
+        this.data = data;
+        this.thumbContentType = thumbContentType;
+        this.thumbData = thumbData;
+        this.version = version;
+    }
+
     public Long getGroupId() { return groupId; }
     public String getContentType() { return contentType; }
+    public void setContentType(String contentType) { this.contentType = contentType; }
     public byte[] getData() { return data; }
+    public void setData(byte[] data) { this.data = data; }
+    public String getThumbContentType() { return thumbContentType; }
+    public void setThumbContentType(String thumbContentType) { this.thumbContentType = thumbContentType; }
+    public byte[] getThumbData() { return thumbData; }
+    public void setThumbData(byte[] thumbData) { this.thumbData = thumbData; }
+    public long getVersion() { return version == null ? 1L : version; }
+    public void setVersion(long version) { this.version = version; }
 }

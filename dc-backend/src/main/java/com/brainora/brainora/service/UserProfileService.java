@@ -17,20 +17,49 @@ import com.brainora.brainora.repository.UserRepository;
 @Service
 public class UserProfileService {
 
-    private static final long MAX_AVATAR_BYTES = 5L * 1024L * 1024L;
+    private static MediaSignatureService staticSignatureService;
 
     private final UserRepository userRepository;
     private final UserAvatarRepository avatarRepository;
+    private final ImageOptimizationService imageOptimizationService;
+    private final MediaSignatureService signatureService;
 
-    public UserProfileService(UserRepository userRepository, UserAvatarRepository avatarRepository) {
+    public UserProfileService(
+            UserRepository userRepository,
+            UserAvatarRepository avatarRepository,
+            ImageOptimizationService imageOptimizationService,
+            MediaSignatureService signatureService
+    ) {
         this.userRepository = userRepository;
         this.avatarRepository = avatarRepository;
+        this.imageOptimizationService = imageOptimizationService;
+        this.signatureService = signatureService;
+        staticSignatureService = signatureService;
     }
 
     public static String buildAvatarUrl(User user) {
-        if (user == null || user.getId() == null || user.getProfileImageContentType() == null
-                || user.getProfileImageContentType().isBlank()) {
+        return buildAvatarUrl(user, 96);
+    }
+
+    public static String buildAvatarLargeUrl(User user) {
+        return buildAvatarUrl(user, 256);
+    }
+
+    public static String buildAvatarUrl(User user, int size) {
+        if (user == null || user.getId() == null) {
             return null;
+        }
+        if (size <= 128 && user.getAvatarThumbUrl() != null && !user.getAvatarThumbUrl().isBlank()) {
+            return user.getAvatarThumbUrl();
+        }
+        if (size > 128 && user.getAvatarFullUrl() != null && !user.getAvatarFullUrl().isBlank()) {
+            return user.getAvatarFullUrl();
+        }
+        if (user.getProfileImageContentType() == null || user.getProfileImageContentType().isBlank()) {
+            return null;
+        }
+        if (staticSignatureService != null) {
+            return staticSignatureService.signAvatarUrl(user.getId(), size <= 128 ? 96 : 256, user.getProfileImageVersion());
         }
         return "/api/users/" + user.getId() + "/avatar?v=" + user.getProfileImageVersion();
     }
@@ -60,37 +89,55 @@ public class UserProfileService {
 
     @Transactional
     public Map<String, Object> uploadAvatar(String email, MultipartFile file) {
+        return uploadAvatar(email, file, null);
+    }
+
+    @Transactional
+    public Map<String, Object> uploadAvatar(String email, MultipartFile file, MultipartFile thumbFile) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please choose an image file.");
         }
-        if (file.getSize() > MAX_AVATAR_BYTES) {
+        if (file.getSize() > ImageOptimizationService.MAX_UPLOAD_BYTES) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Profile photo must be 5 MB or smaller.");
         }
 
         byte[] bytes;
+        byte[] thumbBytes = null;
         try {
             bytes = file.getBytes();
+            if (thumbFile != null && !thumbFile.isEmpty()) {
+                thumbBytes = thumbFile.getBytes();
+            }
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to read uploaded image.");
         }
 
-        String detectedType = detectSafeImageMimeType(bytes);
-        if (detectedType == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PNG, JPG, and WEBP images are supported.");
-        }
-
         User user = findByEmail(email);
+        ImageOptimizationService.ProcessedAvatar processed =
+                imageOptimizationService.processAvatar(user.getId(), bytes, thumbBytes);
+
         UserAvatarData avatar = avatarRepository.findById(user.getId()).orElseGet(UserAvatarData::new);
         avatar.setUserId(user.getId());
-        avatar.setContentType(detectedType);
-        avatar.setData(bytes);
+        avatar.setContentType(processed.largeContentType());
+        avatar.setData(processed.largeBytes());
+        avatar.setThumbContentType(processed.smallContentType());
+        avatar.setThumbData(processed.smallBytes());
         avatarRepository.save(avatar);
 
-        user.setProfileImageContentType(detectedType);
+        user.setProfileImageContentType(processed.largeContentType());
         user.setProfileImageVersion(user.getProfileImageVersion() + 1L);
+        user.setAvatarFullUrl(processed.cloudLargeUrl());
+        user.setAvatarThumbUrl(processed.cloudSmallUrl());
         User saved = userRepository.save(user);
-        String url = buildAvatarUrl(saved);
-        return Map.of("avatarUrl", url == null ? "" : url, "profileImage", url == null ? "" : url);
+
+        String smallUrl = buildAvatarUrl(saved, 96);
+        String largeUrl = buildAvatarUrl(saved, 256);
+        return Map.of(
+                "avatarUrl", smallUrl == null ? "" : smallUrl,
+                "avatarLargeUrl", largeUrl == null ? "" : largeUrl,
+                "profileImage", smallUrl == null ? "" : smallUrl,
+                "avatarVersion", saved.getProfileImageVersion()
+        );
     }
 
     @Transactional
@@ -98,9 +145,11 @@ public class UserProfileService {
         User user = findByEmail(email);
         avatarRepository.deleteById(user.getId());
         user.setProfileImageContentType(null);
+        user.setAvatarFullUrl(null);
+        user.setAvatarThumbUrl(null);
         user.setProfileImageVersion(user.getProfileImageVersion() + 1L);
         userRepository.save(user);
-        return Map.of("avatarUrl", "", "profileImage", "");
+        return Map.of("avatarUrl", "", "avatarLargeUrl", "", "profileImage", "", "avatarVersion", user.getProfileImageVersion());
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +164,8 @@ public class UserProfileService {
     }
 
     private static Map<String, Object> toProfileMap(User user) {
-        String avatarUrl = buildAvatarUrl(user);
+        String avatarUrl = buildAvatarUrl(user, 96);
+        String avatarLargeUrl = buildAvatarUrl(user, 256);
         return Map.of(
                 "id", user.getId(),
                 "name", user.getName() == null ? "" : user.getName(),
@@ -124,25 +174,9 @@ public class UserProfileService {
                 "campus", user.getCampus() == null ? "" : user.getCampus(),
                 "mobile", user.getMobile() == null ? "" : user.getMobile(),
                 "profileImage", avatarUrl == null ? "" : avatarUrl,
-                "avatarUrl", avatarUrl == null ? "" : avatarUrl
+                "avatarUrl", avatarUrl == null ? "" : avatarUrl,
+                "avatarLargeUrl", avatarLargeUrl == null ? "" : avatarLargeUrl,
+                "avatarVersion", user.getProfileImageVersion()
         );
-    }
-
-    private static String detectSafeImageMimeType(byte[] b) {
-        if (b == null || b.length < 12) return null;
-        // PNG: 89 50 4E 47
-        if ((b[0] & 0xFF) == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
-            return "image/png";
-        }
-        // JPEG: FF D8 FF
-        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
-            return "image/jpeg";
-        }
-        // WEBP: RIFF....WEBP
-        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
-            return "image/webp";
-        }
-        return null;
     }
 }

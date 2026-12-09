@@ -168,7 +168,11 @@ export default function NotificationsPage() {
                   onClick={() => !item.seen && markRead(item.id)}
                 >
                   <span className="notifications-dot" aria-hidden="true" />
-                  <Avatar src={user?.profileImage} name={user?.name || "User"} size={28} />
+                  <Avatar
+                    src={item.senderAvatarUrl || ""}
+                    name={item.senderName || "D-Office"}
+                    size={28}
+                  />
 
                   <div className="notifications-body">
                     <div className="notifications-text">

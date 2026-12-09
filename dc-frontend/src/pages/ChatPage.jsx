@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import ResourceSlashInput from '../components/ResourceSlashInput';
 import TaggedResourcePills from '../components/TaggedResourcePills';
 import Avatar from '../components/Avatar';
+import Modal from '../components/Modal';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import '../styles/NewModules.css';
 
@@ -341,7 +342,6 @@ export default function ChatPage() {
             {contactEntries.length ? (
               contactEntries.map(({ user, conv }) => {
                 const active = selectedPeer?.id === user.id;
-                const initials = (user.name || 'U').charAt(0).toUpperCase();
                 return (
                   <button
                     key={user.id}
@@ -686,47 +686,43 @@ export default function ChatPage() {
         </div>
       </section>
 
-      {lockModalMode && (
-        <div
-          className="dc-modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setLockModalMode(null);
-          }}
-        >
-          <form className="dc-card dc-modal-card" onSubmit={handleSubmitLockModal}>
-            <h3>{lockModalMode === 'set' ? 'Lock This Chat' : 'Remove Chat Lock'}</h3>
-            <p>
-              {lockModalMode === 'set'
-                ? `Set a 4–12 character PIN to lock your chat with ${selectedPeer?.name}.`
-                : 'Enter your current chat PIN to remove the lock.'}
-            </p>
-            <input
-              className="dc-input"
-              type="password"
-              minLength={4}
-              maxLength={12}
-              placeholder="Enter 4–12 character PIN"
-              value={lockModalPin}
-              onChange={(e) => setLockModalPin(e.target.value)}
-              autoFocus
-              required
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-              <button
-                type="button"
-                className="dc-btn-secondary"
-                onClick={() => setLockModalMode(null)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="dc-btn-primary">
-                {lockModalMode === 'set' ? 'Lock Chat' : 'Remove Lock'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={Boolean(lockModalMode)}
+        onClose={() => setLockModalMode(null)}
+        ariaLabel={lockModalMode === 'set' ? 'Lock This Chat' : 'Remove Chat Lock'}
+      >
+        <form onSubmit={handleSubmitLockModal} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h3>{lockModalMode === 'set' ? 'Lock This Chat' : 'Remove Chat Lock'}</h3>
+          <p>
+            {lockModalMode === 'set'
+              ? `Set a 4–12 character PIN to lock your chat with ${selectedPeer?.name}.`
+              : 'Enter your current chat PIN to remove the lock.'}
+          </p>
+          <input
+            className="dc-input"
+            type="password"
+            minLength={4}
+            maxLength={12}
+            placeholder="Enter 4–12 character PIN"
+            value={lockModalPin}
+            onChange={(e) => setLockModalPin(e.target.value)}
+            autoFocus
+            required
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+            <button
+              type="button"
+              className="dc-btn-secondary"
+              onClick={() => setLockModalMode(null)}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="dc-btn-primary">
+              {lockModalMode === 'set' ? 'Lock Chat' : 'Remove Lock'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </main>
   );
 }

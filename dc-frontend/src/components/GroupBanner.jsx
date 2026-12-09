@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import { fetchGroupBannerBlobUrl } from '../services/api';
+import { resolveSafeMediaUrl } from '../services/api';
 
 function hashStr(str) {
   let h = 0;
@@ -74,7 +74,7 @@ function PatternOverlay({ pattern, uid }) {
   }
 }
 
-export default function GroupBanner({
+function GroupBannerComponent({
   group,
   variant = 'compact',
   title = '',
@@ -82,39 +82,32 @@ export default function GroupBanner({
   actions = null,
 }) {
   const uid = useId().replace(/:/g, '');
-  const [customUrl, setCustomUrl] = useState('');
+  const imgRef = useRef(null);
+  const thumbUrl = resolveSafeMediaUrl(group?.bannerThumbnailUrl);
+  const fullUrl = resolveSafeMediaUrl(group?.bannerUrl);
+  const primarySrc = variant === 'header' ? (fullUrl || thumbUrl) : thumbUrl;
+
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    let objectUrl = null;
-
-    if (group?.hasCustomBanner && group?.id) {
-      fetchGroupBannerBlobUrl(group.id)
-        .then((url) => {
-          if (!active) {
-            if (url) URL.revokeObjectURL(url);
-            return;
-          }
-          objectUrl = url || '';
-          setCustomUrl(objectUrl);
-        })
-        .catch(() => {
-          if (active) setCustomUrl('');
-        });
+    setFailed(false);
+    if (imgRef.current?.complete && imgRef.current?.naturalWidth > 0) {
+      setLoaded(true);
     } else {
-      setCustomUrl('');
+      setLoaded(false);
     }
-
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [group?.id, group?.hasCustomBanner, group?.bannerSeed]);
+  }, [primarySrc]);
 
   const fallbackIdx = hashStr(group?.name || 'D-Office') % FALLBACK_PAIRS.length;
   const c1 = group?.bannerColor1 || FALLBACK_PAIRS[fallbackIdx][0];
   const c2 = group?.bannerColor2 || FALLBACK_PAIRS[fallbackIdx][1];
   const pattern = group?.bannerPattern || 'waves';
+
+  const srcSet =
+    variant === 'header' && thumbUrl && fullUrl && thumbUrl !== fullUrl
+      ? `${thumbUrl} 480w, ${fullUrl} 1200w`
+      : undefined;
 
   return (
     <div
@@ -123,10 +116,21 @@ export default function GroupBanner({
         background: `linear-gradient(135deg, ${c1}, ${c2})`,
       }}
     >
-      {customUrl ? (
-        <img className="group-banner-img" src={customUrl} alt={`${group?.name || 'Group'} banner`} />
-      ) : (
-        <PatternOverlay pattern={pattern} uid={uid} />
+      <PatternOverlay pattern={pattern} uid={uid} />
+
+      {group?.hasCustomBanner && primarySrc && !failed && (
+        <img
+          ref={imgRef}
+          className={`group-banner-img${loaded ? ' is-loaded' : ''}`}
+          src={primarySrc}
+          srcSet={srcSet}
+          sizes={variant === 'header' ? '(max-width: 767px) 100vw, 900px' : '300px'}
+          alt={`${group?.name || 'Group'} banner`}
+          loading={variant === 'compact' ? 'lazy' : 'eager'}
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+        />
       )}
 
       {(title || group?.privateGroup || actions) && (
@@ -147,3 +151,6 @@ export default function GroupBanner({
     </div>
   );
 }
+
+const GroupBanner = memo(GroupBannerComponent);
+export default GroupBanner;

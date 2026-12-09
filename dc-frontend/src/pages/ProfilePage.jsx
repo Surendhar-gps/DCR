@@ -5,6 +5,8 @@ import { useResources } from '../context/ResourceContext';
 import { useToast } from '../context/ToastContext';
 import Avatar from '../components/Avatar';
 import AvatarCropModal from '../components/AvatarCropModal';
+import Modal from '../components/Modal';
+import { emitDataUpdate } from '../hooks/useAutoRefresh';
 import {
   changeLoginCode,
   clearAllGroupAccessTokens,
@@ -132,12 +134,23 @@ export default function ProfilePage() {
     reader.readAsDataURL(file);
   }
 
-  async function handleSaveCroppedPhoto(croppedFile) {
-    const res = await uploadUserAvatar(croppedFile);
-    clearAvatarBlobCache();
-    updateUser({ profileImage: res.avatarUrl || '' });
-    setCropSrc('');
-    toast.success('Profile photo updated.');
+  async function handleSaveCroppedPhoto(croppedFile, smallFile) {
+    try {
+      const res = await uploadUserAvatar(croppedFile, smallFile);
+      clearAvatarBlobCache();
+      updateUser({
+        profileImage: res.avatarUrl || '',
+        profileImageLarge: res.avatarLargeUrl || res.avatarUrl || '',
+      });
+      emitDataUpdate(['groups', 'chat', 'resources', 'notifications', 'me']);
+      setCropSrc('');
+      toast.success('Profile photo updated.');
+    } catch (err) {
+      setCropSrc('');
+      const msg = err?.message || 'Unable to upload profile photo.';
+      setImageError(msg);
+      toast.error(msg);
+    }
   }
 
   async function handleRemovePhoto() {
@@ -145,7 +158,8 @@ export default function ProfilePage() {
       setImageError('');
       await deleteUserAvatar();
       clearAvatarBlobCache();
-      updateUser({ profileImage: '' });
+      updateUser({ profileImage: '', profileImageLarge: '' });
+      emitDataUpdate(['groups', 'chat', 'resources', 'notifications', 'me']);
       toast.success('Profile photo removed.');
     } catch (err) {
       setImageError(err.message || 'Unable to remove profile photo.');
@@ -314,7 +328,7 @@ export default function ProfilePage() {
 
       <section className="profile-summary-card">
         <div className="profile-summary-avatar-wrap">
-          <Avatar src={user?.profileImage} name={displayName} size={84} />
+          <Avatar src={user?.profileImageLarge || user?.profileImage} name={displayName} size="lg" />
         </div>
         <div className="profile-summary-divider" />
         <div className="profile-summary-info">
@@ -328,50 +342,62 @@ export default function ProfilePage() {
         <button className="profile-edit-button" type="button" onClick={startEditing}>✎ <span>Edit Profile</span></button>
       </section>
 
-      {editing && (
-        <div className="profile-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(false); }}>
-          <form className="profile-edit-modal" onSubmit={saveProfile}>
-            <div className="profile-edit-modal-heading">
-              <h2>Edit Profile</h2>
-              <button type="button" className="dc-icon-close" onClick={() => setEditing(false)} aria-label="Close">
-                <X size={18} strokeWidth={2.2} />
+      <Modal
+        open={editing}
+        onClose={() => {
+          if (!savingProfile) setEditing(false);
+        }}
+        busy={savingProfile}
+        className="profile-edit-modal"
+        ariaLabel="Edit Profile"
+      >
+        <form onSubmit={saveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <div className="profile-edit-modal-heading">
+            <h2>Edit Profile</h2>
+            <button
+              type="button"
+              className="dc-icon-close"
+              onClick={() => setEditing(false)}
+              disabled={savingProfile}
+              aria-label="Close"
+            >
+              <X size={18} strokeWidth={2.2} />
+            </button>
+          </div>
+          <div className="profile-photo-editor">
+            <Avatar src={user?.profileImageLarge || user?.profileImage} name={displayName} size={64} />
+            <div>
+              <button type="button" className="profile-secondary-button" onClick={() => imageInput.current?.click()}>
+                Change photo
               </button>
-            </div>
-            <div className="profile-photo-editor">
-              <Avatar src={user?.profileImage} name={displayName} size={64} />
-              <div>
-                <button type="button" className="profile-secondary-button" onClick={() => imageInput.current?.click()}>
-                  Change photo
+              {user?.profileImage && (
+                <button type="button" className="profile-text-button" onClick={handleRemovePhoto}>
+                  Remove photo
                 </button>
-                {user?.profileImage && (
-                  <button type="button" className="profile-text-button" onClick={handleRemovePhoto}>
-                    Remove photo
-                  </button>
-                )}
-                <small>JPG, PNG or WEBP · Max 5 MB · Crop, zoom &amp; rotate</small>
-                <input
-                  ref={imageInput}
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                  hidden
-                  onChange={choosePhoto}
-                />
-              </div>
+              )}
+              <small>JPG, PNG or WEBP · Max 5 MB · Crop, zoom &amp; rotate</small>
+              <input
+                ref={imageInput}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                hidden
+                onChange={choosePhoto}
+              />
             </div>
-            <label className="profile-edit-field">Full name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} /></label>
-            <label className="profile-edit-field">Mobile number<input type="tel" value={mobile} onChange={(event) => setMobile(event.target.value)} placeholder="Enter mobile number" maxLength={16} /></label>
-            <label className="profile-edit-field">College email<input value={user?.email || ''} readOnly /></label>
-            <label className="profile-edit-field">Institute / college<input value={instituteName || 'Not provided'} readOnly /></label>
-            {imageError && <p className="profile-edit-error">{imageError}</p>}
-            <div className="profile-edit-actions">
-              <button type="button" className="profile-secondary-button" onClick={() => setEditing(false)}>Cancel</button>
-              <button type="submit" className="profile-save-button" disabled={savingProfile}>
-                {savingProfile ? 'Saving...' : 'Save changes'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          <label className="profile-edit-field">Full name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} /></label>
+          <label className="profile-edit-field">Mobile number<input type="tel" value={mobile} onChange={(event) => setMobile(event.target.value)} placeholder="Enter mobile number" maxLength={16} /></label>
+          <label className="profile-edit-field">College email<input value={user?.email || ''} readOnly /></label>
+          <label className="profile-edit-field">Institute / college<input value={instituteName || 'Not provided'} readOnly /></label>
+          {imageError && <p className="profile-edit-error">{imageError}</p>}
+          <div className="profile-edit-actions">
+            <button type="button" className="profile-secondary-button" onClick={() => setEditing(false)} disabled={savingProfile}>Cancel</button>
+            <button type="submit" className="profile-save-button" disabled={savingProfile}>
+              {savingProfile ? 'Saving...' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {cropSrc && (
         <AvatarCropModal

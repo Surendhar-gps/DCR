@@ -49,6 +49,12 @@ public class User {
 
     private Long profileImageVersion = 0L;
 
+    @Column(name = "avatar_thumb_url", length = 500)
+    private String avatarThumbUrl;
+
+    @Column(name = "avatar_full_url", length = 500)
+    private String avatarFullUrl;
+
     @Column(name = "login_code_version")
     private Long loginCodeVersion = 1L;
 
@@ -77,6 +83,10 @@ public class User {
     public void setProfileImageContentType(String profileImageContentType) { this.profileImageContentType = profileImageContentType; }
     public long getProfileImageVersion() { return profileImageVersion == null ? 0L : profileImageVersion; }
     public void setProfileImageVersion(long profileImageVersion) { this.profileImageVersion = profileImageVersion; }
+    public String getAvatarThumbUrl() { return avatarThumbUrl; }
+    public void setAvatarThumbUrl(String avatarThumbUrl) { this.avatarThumbUrl = avatarThumbUrl; }
+    public String getAvatarFullUrl() { return avatarFullUrl; }
+    public void setAvatarFullUrl(String avatarFullUrl) { this.avatarFullUrl = avatarFullUrl; }
     public long getLoginCodeVersion() { return loginCodeVersion == null ? 1L : loginCodeVersion; }
     public void setLoginCodeVersion(long loginCodeVersion) { this.loginCodeVersion = loginCodeVersion; }
 }

@@ -54,9 +54,10 @@ public class UserProfileController {
     @PostMapping("/me/avatar")
     public ResponseEntity<Map<String, Object>> uploadAvatar(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "thumb", required = false) MultipartFile thumb,
             Authentication authentication
     ) {
-        return ResponseEntity.ok(profileService.uploadAvatar(authentication.getName(), file));
+        return ResponseEntity.ok(profileService.uploadAvatar(authentication.getName(), file, thumb));
     }
 
     @DeleteMapping("/me/avatar")

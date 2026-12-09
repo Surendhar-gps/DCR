@@ -51,6 +51,15 @@ public class StudyGroup {
     @Column(name = "custom_banner_content_type", length = 80)
     private String customBannerContentType;
 
+    @Column(name = "banner_version")
+    private Long bannerVersion = 1L;
+
+    @Column(name = "custom_banner_full_url", length = 500)
+    private String customBannerFullUrl;
+
+    @Column(name = "custom_banner_thumb_url", length = 500)
+    private String customBannerThumbUrl;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -84,5 +93,11 @@ public class StudyGroup {
     public void setBannerPattern(String bannerPattern) { this.bannerPattern = bannerPattern; }
     public String getCustomBannerContentType() { return customBannerContentType; }
     public void setCustomBannerContentType(String customBannerContentType) { this.customBannerContentType = customBannerContentType; }
+    public long getBannerVersion() { return bannerVersion == null ? 1L : bannerVersion; }
+    public void setBannerVersion(long bannerVersion) { this.bannerVersion = bannerVersion; }
+    public String getCustomBannerFullUrl() { return customBannerFullUrl; }
+    public void setCustomBannerFullUrl(String customBannerFullUrl) { this.customBannerFullUrl = customBannerFullUrl; }
+    public String getCustomBannerThumbUrl() { return customBannerThumbUrl; }
+    public void setCustomBannerThumbUrl(String customBannerThumbUrl) { this.customBannerThumbUrl = customBannerThumbUrl; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

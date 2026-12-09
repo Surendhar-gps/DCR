@@ -102,6 +102,8 @@ public class GroupService {
             String bannerColor2,
             String bannerPattern,
             boolean hasCustomBanner,
+            long bannerVersion,
+            String bannerThumbnailUrl,
             Integer memberCount,
             Integer taskCount,
             LocalDateTime createdAt
@@ -122,6 +124,9 @@ public class GroupService {
             String bannerColor2,
             String bannerPattern,
             boolean hasCustomBanner,
+            long bannerVersion,
+            String bannerThumbnailUrl,
+            String bannerUrl,
             LocalDateTime createdAt,
             List<MemberView> members,
             List<TaskView> tasks,
@@ -156,6 +161,8 @@ public class GroupService {
     private final GroupBannerService bannerService;
     private final JwtUtil jwtUtil;
     private final UserService userService;
+    private final ImageOptimizationService imageOptimizationService;
+    private final MediaSignatureService mediaSignatureService;
 
     public GroupService(
             StudyGroupRepository groupRepository,
@@ -169,7 +176,9 @@ public class GroupService {
             GroupBannerRepository bannerRepository,
             GroupBannerService bannerService,
             JwtUtil jwtUtil,
-            UserService userService
+            UserService userService,
+            ImageOptimizationService imageOptimizationService,
+            MediaSignatureService mediaSignatureService
     ) {
         this.groupRepository = groupRepository;
         this.memberRepository = memberRepository;
@@ -183,6 +192,28 @@ public class GroupService {
         this.bannerService = bannerService;
         this.jwtUtil = jwtUtil;
         this.userService = userService;
+        this.imageOptimizationService = imageOptimizationService;
+        this.mediaSignatureService = mediaSignatureService;
+    }
+
+    private String resolveBannerThumbUrl(StudyGroup group) {
+        if (group.getCustomBannerContentType() == null && group.getCustomBannerThumbUrl() == null) {
+            return null;
+        }
+        if (group.getCustomBannerThumbUrl() != null && !group.getCustomBannerThumbUrl().isBlank()) {
+            return group.getCustomBannerThumbUrl();
+        }
+        return mediaSignatureService.signBannerUrl(group.getId(), "thumb", group.getBannerVersion());
+    }
+
+    private String resolveBannerFullUrl(StudyGroup group) {
+        if (group.getCustomBannerContentType() == null && group.getCustomBannerFullUrl() == null) {
+            return null;
+        }
+        if (group.getCustomBannerFullUrl() != null && !group.getCustomBannerFullUrl().isBlank()) {
+            return group.getCustomBannerFullUrl();
+        }
+        return mediaSignatureService.signBannerUrl(group.getId(), "full", group.getBannerVersion());
     }
 
     private User findUser(String email) {
@@ -317,6 +348,8 @@ public class GroupService {
                             g.getBannerColor2(),
                             g.getBannerPattern(),
                             g.getCustomBannerContentType() != null,
+                            g.getBannerVersion(),
+                            resolveBannerThumbUrl(g),
                             memberCount,
                             taskCount,
                             g.getCreatedAt()
@@ -380,6 +413,7 @@ public class GroupService {
                             msg,
                             null,
                             saved.getId(),
+                            creator.getId(),
                             "Added to group: " + saved.getName(),
                             "You were added to a group",
                             "Open Group",
@@ -478,6 +512,7 @@ public class GroupService {
                         msg,
                         null,
                         group.getId(),
+                        me.getId(),
                         "New member joined " + group.getName(),
                         "New Group Member",
                         "View Group",
@@ -530,6 +565,7 @@ public class GroupService {
                             msg,
                             null,
                             group.getId(),
+                            me.getId(),
                             "Added to group: " + group.getName(),
                             "You were added to a group",
                             "Open Group",
@@ -606,6 +642,7 @@ public class GroupService {
                     msg,
                     null,
                     null,
+                    me.getId(),
                     "Group deleted: " + group.getName(),
                     "Group Deleted",
                     "View Groups",
@@ -733,6 +770,9 @@ public class GroupService {
                 group.getBannerColor2(),
                 group.getBannerPattern(),
                 group.getCustomBannerContentType() != null,
+                group.getBannerVersion(),
+                resolveBannerThumbUrl(group),
+                resolveBannerFullUrl(group),
                 group.getCreatedAt(),
                 members,
                 taskViews,
@@ -742,11 +782,22 @@ public class GroupService {
 
     @Transactional
     public GroupDetail uploadBanner(String email, Long groupId, MultipartFile file) {
-        return uploadBanner(email, groupId, file, null);
+        return uploadBanner(email, groupId, file, null, null);
     }
 
     @Transactional
     public GroupDetail uploadBanner(String email, Long groupId, MultipartFile file, String groupAccessToken) {
+        return uploadBanner(email, groupId, file, null, groupAccessToken);
+    }
+
+    @Transactional
+    public GroupDetail uploadBanner(
+            String email,
+            Long groupId,
+            MultipartFile file,
+            MultipartFile thumbFile,
+            String groupAccessToken
+    ) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
@@ -758,28 +809,29 @@ public class GroupService {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image file.");
         }
-        if (file.getSize() > 2L * 1024 * 1024) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Banner image must not exceed 2 MB.");
-        }
-
-        String orig = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
-        String ext = orig.contains(".") ? orig.substring(orig.lastIndexOf('.') + 1) : "";
-        if (!Set.of("png", "jpg", "jpeg", "webp").contains(ext)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Banner must be PNG, JPG, or WEBP.");
+        if (file.getSize() > ImageOptimizationService.MAX_UPLOAD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Banner image must not exceed 5 MB.");
         }
 
         try {
-            byte[] bytes = file.getBytes();
-            if (!isValidImageSignature(bytes, ext)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file.");
-            }
-            String contentType = switch (ext) {
-                case "png" -> "image/png";
-                case "webp" -> "image/webp";
-                default -> "image/jpeg";
-            };
-            bannerRepository.save(new GroupBannerData(groupId, contentType, bytes));
-            group.setCustomBannerContentType(contentType);
+            byte[] mainBytes = file.getBytes();
+            byte[] thumbBytes = (thumbFile != null && !thumbFile.isEmpty()) ? thumbFile.getBytes() : null;
+            ImageOptimizationService.ProcessedBanner processed =
+                    imageOptimizationService.processBanner(groupId, mainBytes, thumbBytes);
+
+            long nextVersion = group.getBannerVersion() + 1L;
+            bannerRepository.save(new GroupBannerData(
+                    groupId,
+                    processed.fullContentType(),
+                    processed.fullBytes(),
+                    processed.thumbContentType(),
+                    processed.thumbBytes(),
+                    nextVersion
+            ));
+            group.setCustomBannerContentType(processed.fullContentType());
+            group.setBannerVersion(nextVersion);
+            group.setCustomBannerFullUrl(processed.cloudFullUrl());
+            group.setCustomBannerThumbUrl(processed.cloudThumbUrl());
             groupRepository.save(group);
             return buildGroupDetail(me, group, refreshedToken);
         } catch (IOException ex) {
@@ -803,6 +855,9 @@ public class GroupService {
         String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
         bannerRepository.deleteById(groupId);
         group.setCustomBannerContentType(null);
+        group.setCustomBannerFullUrl(null);
+        group.setCustomBannerThumbUrl(null);
+        group.setBannerVersion(group.getBannerVersion() + 1L);
         groupRepository.save(group);
         return buildGroupDetail(me, group, refreshedToken);
     }
@@ -959,6 +1014,7 @@ public class GroupService {
                         msg,
                         group.isPrivateGroup() || cleanResources.isEmpty() ? null : cleanResources.get(0),
                         group.getId(),
+                        me.getId(),
                         subject,
                         heading,
                         "Open Group",
@@ -1104,6 +1160,7 @@ public class GroupService {
                     msg,
                     null,
                     group.getId(),
+                    me.getId(),
                     subject,
                     "Group Activity Update",
                     "View Group",

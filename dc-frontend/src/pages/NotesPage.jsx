@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
+import Modal from '../components/Modal';
 import { jsPDF } from 'jspdf';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -1186,43 +1187,47 @@ export default function NotesPage() {
         onSave={handleSaveDoodle}
       />
 
-      {remindModalOpen && (
-        <div className="dc-modal-backdrop" onClick={() => setRemindModalOpen(false)}>
-          <form
-            className="dc-card dc-modal-card"
-            style={{ width: 'min(100% - 24px, 420px)', padding: 22 }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreateNoteReminder}
-          >
-            <h3 style={{ margin: '0 0 8px' }}>Remind me about this note</h3>
-            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>
-              {draftTitle || 'Untitled note'}
-            </p>
-            <label className="reminder-field">
-              <span>Date & Time *</span>
-              <input
-                className="dc-input"
-                type="datetime-local"
-                value={remindWhen}
-                onChange={(e) => setRemindWhen(e.target.value)}
-                required
-              />
-            </label>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-              <button
-                type="button"
-                className="dc-btn-outline"
-                onClick={() => setRemindModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="dc-btn-primary" disabled={remindSaving}>
-                {remindSaving ? 'Scheduling...' : 'Create Reminder'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={remindModalOpen}
+        onClose={() => {
+          if (!remindSaving) setRemindModalOpen(false);
+        }}
+        busy={remindSaving}
+        ariaLabel="Remind me about this note"
+      >
+        <form
+          onSubmit={handleCreateNoteReminder}
+          style={{ display: 'flex', flexDirection: 'column', gap: 0 }}
+        >
+          <h3 style={{ margin: '0 0 8px' }}>Remind me about this note</h3>
+          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>
+            {draftTitle || 'Untitled note'}
+          </p>
+          <label className="reminder-field">
+            <span>Date & Time *</span>
+            <input
+              className="dc-input"
+              type="datetime-local"
+              value={remindWhen}
+              onChange={(e) => setRemindWhen(e.target.value)}
+              required
+            />
+          </label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+            <button
+              type="button"
+              className="dc-btn-outline"
+              onClick={() => setRemindModalOpen(false)}
+              disabled={remindSaving}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="dc-btn-primary" disabled={remindSaving}>
+              {remindSaving ? 'Scheduling...' : 'Create Reminder'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </main>
   );
 }

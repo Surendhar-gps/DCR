@@ -123,7 +123,6 @@ function AppLayout() {
 
   const displayName = user.name.trim();
   const firstName = displayName.split(' ')[0];
-  const initial = displayName.charAt(0).toUpperCase();
 
   const current = NAV_ITEMS.find((item) =>
     item.end ? pathname === item.to : pathname.startsWith(item.to)
