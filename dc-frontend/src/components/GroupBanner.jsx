@@ -135,7 +135,7 @@ export default function GroupBanner({
             {group?.privateGroup && (
               <span className="group-banner-badge">
                 <Lock size={11} />
-                <span>Private</span>
+                <span>{group?.locked ? 'Private · Locked' : 'Private'}</span>
               </span>
             )}
             {title && <strong>{title}</strong>}

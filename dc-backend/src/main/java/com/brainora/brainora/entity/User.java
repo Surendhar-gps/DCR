@@ -49,6 +49,9 @@ public class User {
 
     private Long profileImageVersion = 0L;
 
+    @Column(name = "login_code_version")
+    private Long loginCodeVersion = 1L;
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -74,4 +77,6 @@ public class User {
     public void setProfileImageContentType(String profileImageContentType) { this.profileImageContentType = profileImageContentType; }
     public long getProfileImageVersion() { return profileImageVersion == null ? 0L : profileImageVersion; }
     public void setProfileImageVersion(long profileImageVersion) { this.profileImageVersion = profileImageVersion; }
+    public long getLoginCodeVersion() { return loginCodeVersion == null ? 1L : loginCodeVersion; }
+    public void setLoginCodeVersion(long loginCodeVersion) { this.loginCodeVersion = loginCodeVersion; }
 }

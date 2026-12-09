@@ -7,6 +7,7 @@ import Avatar from '../components/Avatar';
 import AvatarCropModal from '../components/AvatarCropModal';
 import {
   changeLoginCode,
+  clearAllGroupAccessTokens,
   clearAvatarBlobCache,
   deleteUserAvatar,
   getVapidPublicKey,
@@ -292,6 +293,7 @@ export default function ProfilePage() {
     setSecSaving(true);
     try {
       const res = await changeLoginCode(secForm);
+      clearAllGroupAccessTokens();
       setSecForm({ currentCode: '', password: '', newCode: '', confirmNewCode: '' });
       const msg = res?.message || 'Login code updated successfully.';
       setSecSuccess(msg);

@@ -20,6 +20,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -61,6 +62,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final TransactionTemplate txTemplate;
+    private final TransactionTemplate requiresNewTxTemplate;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @PersistenceContext
@@ -94,6 +96,8 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.txTemplate = new TransactionTemplate(transactionManager);
+        this.requiresNewTxTemplate = new TransactionTemplate(transactionManager);
+        this.requiresNewTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public Map<String, Object> getRegistrationStatus() {
@@ -317,28 +321,29 @@ public class UserService {
         }
 
         if (!passwordEncoder.matches(submitted, storedHash)) {
-            long lockMins = txTemplate.execute(s -> {
+            int failedCount = requiresNewTxTemplate.execute(s -> {
                 User u = userRepository.findByEmail(userEmail).orElseThrow();
                 int failed = u.getLoginCodeFailedAttempts() + 1;
                 u.setLoginCodeFailedAttempts(failed);
                 if (failed >= MAX_CODE_WRONG_ATTEMPTS) {
                     u.setLoginCodeLockedUntil(LocalDateTime.now().plusMinutes(LOCKOUT_MINUTES));
-                    userRepository.save(u);
-                    return (long) LOCKOUT_MINUTES;
                 }
                 userRepository.save(u);
-                return 0L;
+                return failed;
             });
-            if (lockMins > 0) {
+            int remaining = Math.max(0, MAX_CODE_WRONG_ATTEMPTS - failedCount);
+            if (remaining <= 0) {
                 throw new ResponseStatusException(
                         HttpStatus.TOO_MANY_REQUESTS,
-                        "Too many incorrect login code attempts. Wait " + lockMins + " minutes or use Forgot code."
+                        "Too many incorrect login code attempts. Wait " + LOCKOUT_MINUTES + " minutes or use Forgot code."
                 );
             }
-            throw new BadCredentialsException("Invalid login code");
+            throw new BadCredentialsException(
+                    "Incorrect code. " + remaining + " attempt" + (remaining == 1 ? "" : "s") + " left."
+            );
         }
 
-        txTemplate.executeWithoutResult(s -> {
+        requiresNewTxTemplate.executeWithoutResult(s -> {
             User u = userRepository.findByEmail(userEmail).orElseThrow();
             if (u.getLoginCodeFailedAttempts() > 0 || u.getLoginCodeLockedUntil() != null) {
                 u.setLoginCodeFailedAttempts(0);
@@ -378,7 +383,7 @@ public class UserService {
 
         String storedHash = user.getLoginCodeHash();
         if (storedHash == null || !passwordEncoder.matches(currentCode, storedHash)) {
-            txTemplate.executeWithoutResult(s -> {
+            requiresNewTxTemplate.executeWithoutResult(s -> {
                 User u = userRepository.findByEmail(userEmail).orElseThrow();
                 int failed = u.getLoginCodeFailedAttempts() + 1;
                 u.setLoginCodeFailedAttempts(failed);
@@ -395,6 +400,7 @@ public class UserService {
             u.setLoginCodeHash(passwordEncoder.encode(newCode));
             u.setLoginCodeFailedAttempts(0);
             u.setLoginCodeLockedUntil(null);
+            u.setLoginCodeVersion(u.getLoginCodeVersion() + 1L);
             userRepository.save(u);
         });
     }

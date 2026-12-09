@@ -8,6 +8,68 @@ export const API_URL = (
 const TOKEN_KEY = 'token';
 const REFRESH_TOKEN_KEY = 'doffice_refresh_token';
 export const SESSION_UNLOCK_KEY = 'doffice_session_unlocked';
+const GROUP_TOKENS_KEY = 'doffice_group_access_tokens';
+const memoryGroupTokens = {};
+
+function readGroupTokensMap() {
+  try {
+    const raw = sessionStorage.getItem(GROUP_TOKENS_KEY);
+    if (!raw) return { ...memoryGroupTokens };
+    const parsed = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null
+      ? { ...parsed, ...memoryGroupTokens }
+      : { ...memoryGroupTokens };
+  } catch {
+    return { ...memoryGroupTokens };
+  }
+}
+
+export function getGroupAccessToken(groupId) {
+  if (!groupId) return '';
+  const map = readGroupTokensMap();
+  return map[String(groupId)] || '';
+}
+
+export function setGroupAccessToken(groupId, token) {
+  if (!groupId || !token) return;
+  const k = String(groupId);
+  memoryGroupTokens[k] = token;
+  try {
+    const current = readGroupTokensMap();
+    current[k] = token;
+    sessionStorage.setItem(GROUP_TOKENS_KEY, JSON.stringify(current));
+  } catch {
+    // Fallback to in-memory map if sessionStorage unavailable
+  }
+}
+
+export function clearGroupAccessToken(groupId) {
+  if (!groupId) return;
+  const k = String(groupId);
+  delete memoryGroupTokens[k];
+  try {
+    const current = readGroupTokensMap();
+    delete current[k];
+    sessionStorage.setItem(GROUP_TOKENS_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearAllGroupAccessTokens() {
+  for (const k of Object.keys(memoryGroupTokens)) {
+    delete memoryGroupTokens[k];
+  }
+  try {
+    sessionStorage.removeItem(GROUP_TOKENS_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getAllGroupAccessTokensHeader() {
+  return Object.values(readGroupTokensMap()).filter(Boolean).join(',');
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -49,6 +111,7 @@ export function logout() {
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem('brainora_user');
   sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+  clearAllGroupAccessTokens();
 }
 
 function handleUnauthorized() {
@@ -89,9 +152,16 @@ export async function tryRefreshAccessToken() {
   return activeRefreshPromise;
 }
 
-function httpError(message, status) {
+function httpError(message, status, payload = null) {
   const error = new Error(message);
   error.status = status;
+  if (payload && typeof payload === 'object') {
+    if (payload.code) error.code = payload.code;
+    if (payload.groupId != null) error.groupId = payload.groupId;
+    if (payload.groupName) error.groupName = payload.groupName;
+    if (payload.joinRequired != null) error.joinRequired = Boolean(payload.joinRequired);
+    if (payload.inviteCode) error.inviteCode = payload.inviteCode;
+  }
   return error;
 }
 
@@ -102,10 +172,16 @@ async function request(endpoint, options = {}) {
     body,
     timeoutMs = 60000,
     _retried = false,
+    groupId = null,
     ...fetchOptions
   } = options;
 
   const requestHeaders = { ...headers };
+
+  if (groupId != null) {
+    const gt = getGroupAccessToken(groupId);
+    if (gt) requestHeaders['X-Group-Access-Token'] = gt;
+  }
 
   if (auth) {
     let token = getToken();
@@ -183,21 +259,34 @@ async function request(endpoint, options = {}) {
     }
 
     if (response.status === 403) {
-      throw httpError(message || 'You do not have permission to perform this action.', 403);
+      throw httpError(
+        message || 'You do not have permission to perform this action.',
+        403,
+        data
+      );
     }
 
     if (response.status === 413) {
-      throw httpError('The uploaded file is too large. Please choose a smaller file.', 413);
+      throw httpError('The uploaded file is too large. Please choose a smaller file.', 413, data);
     }
 
     if (response.status === 422) {
       throw httpError(
         message || 'The uploaded resource is unreadable or does not meet quality requirements.',
-        422
+        422,
+        data
       );
     }
 
-    throw httpError(message || `Request failed (${response.status})`, response.status);
+    throw httpError(message || `Request failed (${response.status})`, response.status, data);
+  }
+
+  const refreshedGroupToken = response.headers.get('X-Refreshed-Group-Token');
+  if (refreshedGroupToken) {
+    const targetGroupId = groupId ?? data?.id ?? data?.group?.id;
+    if (targetGroupId) {
+      setGroupAccessToken(targetGroupId, refreshedGroupToken);
+    }
   }
 
   return data;
@@ -740,24 +829,55 @@ export async function streamSparkAi({
 // ==========================================
 
 export function getGroups() {
+  const tokensHeader = getAllGroupAccessTokensHeader();
   return request('/api/groups', {
     method: 'GET',
     auth: true,
+    headers: tokensHeader ? { 'X-Group-Access-Tokens': tokensHeader } : {},
   });
 }
 
-export function createGroup({
+export async function createGroup({
   name,
   description,
   memberIds = [],
   privateGroup = false,
   bannerColor = '',
 }) {
-  return request('/api/groups', {
+  const created = await request('/api/groups', {
     method: 'POST',
     auth: true,
     body: { name, description, memberIds, privateGroup, bannerColor },
   });
+  if (created?.refreshedGroupToken && created?.id) {
+    setGroupAccessToken(created.id, created.refreshedGroupToken);
+  }
+  return created;
+}
+
+export async function unlockPrivateGroup(groupId, code) {
+  const res = await request(`/api/groups/${encodeURIComponent(groupId)}/unlock`, {
+    method: 'POST',
+    auth: true,
+    body: { code },
+  });
+  if (res?.groupAccessToken) {
+    setGroupAccessToken(groupId, res.groupAccessToken);
+  }
+  return res;
+}
+
+export async function setGroupPrivacy(groupId, privateGroup) {
+  const res = await request(`/api/groups/${encodeURIComponent(groupId)}/privacy`, {
+    method: 'PATCH',
+    auth: true,
+    groupId,
+    body: { privateGroup },
+  });
+  if (res?.locked) {
+    clearGroupAccessToken(groupId);
+  }
+  return res;
 }
 
 export function uploadGroupBanner(groupId, file) {
@@ -766,6 +886,7 @@ export function uploadGroupBanner(groupId, file) {
   return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
     method: 'POST',
     auth: true,
+    groupId,
     body: formData,
   });
 }
@@ -774,6 +895,7 @@ export function resetGroupBanner(groupId) {
   return request(`/api/groups/${encodeURIComponent(groupId)}/banner`, {
     method: 'DELETE',
     auth: true,
+    groupId,
   });
 }
 
@@ -793,41 +915,52 @@ export function getGroupDetail(id) {
   return request(`/api/groups/${encodeURIComponent(id)}`, {
     method: 'GET',
     auth: true,
+    groupId: id,
   });
 }
 
-export function deleteGroup(id) {
-  return request(`/api/groups/${encodeURIComponent(id)}`, {
+export async function deleteGroup(id) {
+  await request(`/api/groups/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     auth: true,
+    groupId: id,
   });
+  clearGroupAccessToken(id);
 }
 
-export function leaveGroup(id) {
-  return request(`/api/groups/${encodeURIComponent(id)}/leave`, {
+export async function leaveGroup(id) {
+  await request(`/api/groups/${encodeURIComponent(id)}/leave`, {
     method: 'POST',
     auth: true,
   });
+  clearGroupAccessToken(id);
 }
 
-export function deleteTodoItem(itemId) {
+export function deleteTodoItem(itemId, groupId = null) {
   return request(`/api/groups/todos/${encodeURIComponent(itemId)}`, {
     method: 'DELETE',
     auth: true,
+    groupId,
   });
 }
 
-export function joinGroupByCode(inviteCode) {
-  return request(`/api/groups/join/${encodeURIComponent(inviteCode)}`, {
+export async function joinGroupByCode(inviteCode, code = null) {
+  const detail = await request(`/api/groups/join/${encodeURIComponent(inviteCode)}`, {
     method: 'POST',
     auth: true,
+    body: code ? { code } : undefined,
   });
+  if (detail?.refreshedGroupToken && detail?.id) {
+    setGroupAccessToken(detail.id, detail.refreshedGroupToken);
+  }
+  return detail;
 }
 
 export function addGroupMembers(groupId, userIds) {
   return request(`/api/groups/${encodeURIComponent(groupId)}/members`, {
     method: 'POST',
     auth: true,
+    groupId,
     body: { userIds },
   });
 }
@@ -836,36 +969,41 @@ export function createGroupTask(groupId, payload) {
   return request(`/api/groups/${encodeURIComponent(groupId)}/tasks`, {
     method: 'POST',
     auth: true,
+    groupId,
     body: payload,
   });
 }
 
-export function toggleTodoItem(itemId) {
+export function toggleTodoItem(itemId, groupId = null) {
   return request(`/api/groups/todos/${encodeURIComponent(itemId)}/toggle`, {
     method: 'POST',
     auth: true,
+    groupId,
   });
 }
 
-export function addTodoItem(taskId, label) {
+export function addTodoItem(taskId, label, groupId = null) {
   return request(`/api/groups/tasks/${encodeURIComponent(taskId)}/todos`, {
     method: 'POST',
     auth: true,
+    groupId,
     body: { label },
   });
 }
 
-export function toggleTaskCompletion(taskId) {
+export function toggleTaskCompletion(taskId, groupId = null) {
   return request(`/api/groups/tasks/${encodeURIComponent(taskId)}/complete`, {
     method: 'POST',
     auth: true,
+    groupId,
   });
 }
 
-export function deleteGroupTask(taskId) {
+export function deleteGroupTask(taskId, groupId = null) {
   return request(`/api/groups/tasks/${encodeURIComponent(taskId)}`, {
     method: 'DELETE',
     auth: true,
+    groupId,
   });
 }
 

@@ -53,6 +53,41 @@ public class JwtUtil {
                 .compact();
     }
 
+    public String generateGroupAccessToken(
+            String email,
+            Long groupId,
+            long loginCodeVersion,
+            long privacyEpoch,
+            long ttlMs
+    ) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(email)
+                .claim("purpose", "GROUP_ACCESS")
+                .claim("groupId", groupId)
+                .claim("lcv", loginCodeVersion)
+                .claim("pe", privacyEpoch)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlMs))
+                .signWith(key)
+                .compact();
+    }
+
+    public Claims parseGroupAccessToken(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        try {
+            Claims claims = parseToken(token.trim());
+            if (!"GROUP_ACCESS".equals(claims.get("purpose", String.class))) {
+                return null;
+            }
+            return claims;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(key)

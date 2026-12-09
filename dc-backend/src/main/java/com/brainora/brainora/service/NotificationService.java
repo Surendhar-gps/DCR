@@ -39,6 +39,7 @@ public class NotificationService {
             String message,
             Long resourceId,
             Long reminderId,
+            Long groupId,
             boolean seen,
             Instant createdAt
     ) {
@@ -53,7 +54,7 @@ public class NotificationService {
                 ));
     }
 
-    private Notification build(Long userId, String type, String message, Long resourceId, Long reminderId) {
+    private Notification build(Long userId, String type, String message, Long resourceId, Long reminderId, Long groupId) {
         Notification notification = new Notification();
         notification.setUserId(userId);
         notification.setType(type);
@@ -62,6 +63,7 @@ public class NotificationService {
         );
         notification.setResourceId(resourceId);
         notification.setReminderId(reminderId);
+        notification.setGroupId(groupId);
         return notification;
     }
 
@@ -70,7 +72,7 @@ public class NotificationService {
         List<Notification> batch = userRepository.findAll()
                 .stream()
                 .filter(user -> !user.getId().equals(exceptUserId))
-                .map(user -> build(user.getId(), type, message, resourceId, null))
+                .map(user -> build(user.getId(), type, message, resourceId, null, null))
                 .toList();
 
         notificationRepository.saveAll(batch);
@@ -78,12 +80,12 @@ public class NotificationService {
 
     @Transactional
     public void notifyUser(Long userId, String type, String message, Long resourceId) {
-        notificationRepository.save(build(userId, type, message, resourceId, null));
+        notificationRepository.save(build(userId, type, message, resourceId, null, null));
     }
 
     @Transactional
     public void notifyReminderUser(Long userId, Long reminderId, String message) {
-        notificationRepository.save(build(userId, "REMINDER", message, null, reminderId));
+        notificationRepository.save(build(userId, "REMINDER", message, null, reminderId, null));
     }
 
     @Transactional
@@ -120,8 +122,25 @@ public class NotificationService {
             String bannerColor1,
             String bannerColor2
     ) {
+        notifyGroupUserWithEmail(user, type, message, resourceId, null, emailSubject, emailHeading, ctaLabel, ctaPath, bannerColor1, bannerColor2);
+    }
+
+    @Transactional
+    public void notifyGroupUserWithEmail(
+            User user,
+            String type,
+            String message,
+            Long resourceId,
+            Long groupId,
+            String emailSubject,
+            String emailHeading,
+            String ctaLabel,
+            String ctaPath,
+            String bannerColor1,
+            String bannerColor2
+    ) {
         if (user == null || user.getId() == null) return;
-        notificationRepository.save(build(user.getId(), type, message, resourceId, null));
+        notificationRepository.save(build(user.getId(), type, message, resourceId, null, groupId));
         emailService.sendHtmlEmail(
                 user.getEmail(),
                 user.getName(),
@@ -152,6 +171,7 @@ public class NotificationService {
                         n.getMessage(),
                         n.getResourceId(),
                         n.getReminderId(),
+                        n.getGroupId(),
                         n.isSeen(),
                         AiDateTimeParser.toUtcInstant(n.getCreatedAt())
                 ))

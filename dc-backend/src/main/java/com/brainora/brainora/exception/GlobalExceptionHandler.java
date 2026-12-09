@@ -19,6 +19,20 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(PrivateGroupLockedException.class)
+    public ResponseEntity<Map<String, Object>> handlePrivateGroupLocked(PrivateGroupLockedException ex) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("code", "private_group_locked");
+        body.put("message", ex.getMessage() != null && !ex.getMessage().isBlank()
+                ? ex.getMessage()
+                : "This is a private group. Enter your login code to continue.");
+        if (ex.getGroupId() != null) body.put("groupId", ex.getGroupId());
+        if (ex.getGroupName() != null) body.put("groupName", ex.getGroupName());
+        body.put("joinRequired", ex.isJoinRequired());
+        if (ex.getInviteCode() != null) body.put("inviteCode", ex.getInviteCode());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() != null && !ex.getReason().isBlank() ? ex.getReason() : "Request failed";

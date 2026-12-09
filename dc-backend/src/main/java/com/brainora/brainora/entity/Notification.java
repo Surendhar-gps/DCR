@@ -38,6 +38,9 @@ public class Notification {
     @Column(name = "reminder_id")
     private Long reminderId;
 
+    @Column(name = "group_id")
+    private Long groupId;
+
     // true after the student has read it
     @Column(nullable = false)
     private boolean seen;
@@ -73,6 +76,10 @@ public class Notification {
     public Long getReminderId() { return reminderId; }
 
     public void setReminderId(Long reminderId) { this.reminderId = reminderId; }
+
+    public Long getGroupId() { return groupId; }
+
+    public void setGroupId(Long groupId) { this.groupId = groupId; }
 
     public boolean isSeen() { return seen; }
 

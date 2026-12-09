@@ -30,6 +30,7 @@ import com.brainora.brainora.entity.Role;
 import com.brainora.brainora.entity.StudyGroup;
 import com.brainora.brainora.entity.StudyResource;
 import com.brainora.brainora.entity.User;
+import com.brainora.brainora.exception.PrivateGroupLockedException;
 import com.brainora.brainora.repository.GroupBannerRepository;
 import com.brainora.brainora.repository.GroupMemberRepository;
 import com.brainora.brainora.repository.GroupTaskRepository;
@@ -38,17 +39,28 @@ import com.brainora.brainora.repository.GroupTodoItemRepository;
 import com.brainora.brainora.repository.StudyGroupRepository;
 import com.brainora.brainora.repository.StudyResourceRepository;
 import com.brainora.brainora.repository.UserRepository;
+import com.brainora.brainora.security.JwtUtil;
+
+import io.jsonwebtoken.Claims;
 
 @Service
 public class GroupService {
 
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final long GROUP_ACCESS_TTL_MS = 30L * 60L * 1000L; // 30 minutes sliding
 
     public record MemberView(Long id, String name, String email, String campus, String avatarUrl, LocalDateTime joinedAt) {
     }
 
-    public record TodoItemView(Long id, String label, boolean completed, int sortOrder, boolean canDelete) {
+    public record TodoItemView(
+            Long id,
+            String label,
+            boolean completed,
+            int sortOrder,
+            boolean canDelete,
+            String refreshedGroupToken
+    ) {
     }
 
     public record TaggedResourceView(Long id, String title, String originalFilename) {
@@ -84,13 +96,14 @@ public class GroupService {
             String createdByName,
             boolean owner,
             boolean privateGroup,
+            boolean locked,
             String bannerSeed,
             String bannerColor1,
             String bannerColor2,
             String bannerPattern,
             boolean hasCustomBanner,
-            int memberCount,
-            int taskCount,
+            Integer memberCount,
+            Integer taskCount,
             LocalDateTime createdAt
     ) {
     }
@@ -111,7 +124,23 @@ public class GroupService {
             boolean hasCustomBanner,
             LocalDateTime createdAt,
             List<MemberView> members,
-            List<TaskView> tasks
+            List<TaskView> tasks,
+            String refreshedGroupToken
+    ) {
+    }
+
+    public record UnlockGroupResult(
+            String groupAccessToken,
+            long expiresInSeconds,
+            GroupDetail group
+    ) {
+    }
+
+    public record PrivacyToggleResult(
+            Long id,
+            boolean privateGroup,
+            boolean locked,
+            GroupDetail group
     ) {
     }
 
@@ -125,6 +154,8 @@ public class GroupService {
     private final NotificationService notificationService;
     private final GroupBannerRepository bannerRepository;
     private final GroupBannerService bannerService;
+    private final JwtUtil jwtUtil;
+    private final UserService userService;
 
     public GroupService(
             StudyGroupRepository groupRepository,
@@ -136,7 +167,9 @@ public class GroupService {
             StudyResourceRepository resourceRepository,
             NotificationService notificationService,
             GroupBannerRepository bannerRepository,
-            GroupBannerService bannerService
+            GroupBannerService bannerService,
+            JwtUtil jwtUtil,
+            UserService userService
     ) {
         this.groupRepository = groupRepository;
         this.memberRepository = memberRepository;
@@ -148,6 +181,8 @@ public class GroupService {
         this.notificationService = notificationService;
         this.bannerRepository = bannerRepository;
         this.bannerService = bannerService;
+        this.jwtUtil = jwtUtil;
+        this.userService = userService;
     }
 
     private User findUser(String email) {
@@ -166,6 +201,65 @@ public class GroupService {
         }
     }
 
+    private boolean isTokenValidForGroup(User user, StudyGroup group, String rawToken) {
+        Claims claims = jwtUtil.parseGroupAccessToken(rawToken);
+        if (claims == null) return false;
+        String subject = claims.getSubject();
+        if (subject == null || !subject.equalsIgnoreCase(user.getEmail())) return false;
+        Number gid = claims.get("groupId", Number.class);
+        Number lcv = claims.get("lcv", Number.class);
+        Number pe = claims.get("pe", Number.class);
+        if (gid == null || lcv == null || pe == null) return false;
+        return gid.longValue() == group.getId()
+                && lcv.longValue() == user.getLoginCodeVersion()
+                && pe.longValue() == group.getPrivacyEpoch();
+    }
+
+    private String issueAccessToken(User user, StudyGroup group) {
+        return jwtUtil.generateGroupAccessToken(
+                user.getEmail(),
+                group.getId(),
+                user.getLoginCodeVersion(),
+                group.getPrivacyEpoch(),
+                GROUP_ACCESS_TTL_MS
+        );
+    }
+
+    private String requireUnlockedAccess(User me, StudyGroup group, String groupAccessToken) {
+        if (!group.isPrivateGroup()) {
+            return null;
+        }
+        if (!isTokenValidForGroup(me, group, groupAccessToken)) {
+            throw new PrivateGroupLockedException(
+                    group.getId(),
+                    group.getName(),
+                    false,
+                    null,
+                    "This is a private group. Enter your login code to continue."
+            );
+        }
+        return issueAccessToken(me, group);
+    }
+
+    private Set<Long> parseUnlockedGroupIds(User me, Map<Long, StudyGroup> groupMap, List<String> tokens) {
+        Set<Long> unlocked = new HashSet<>();
+        if (tokens == null || tokens.isEmpty()) return unlocked;
+        for (String raw : tokens) {
+            Claims claims = jwtUtil.parseGroupAccessToken(raw);
+            if (claims == null) continue;
+            if (!me.getEmail().equalsIgnoreCase(claims.getSubject())) continue;
+            Number gid = claims.get("groupId", Number.class);
+            Number lcv = claims.get("lcv", Number.class);
+            Number pe = claims.get("pe", Number.class);
+            if (gid == null || lcv == null || pe == null) continue;
+            StudyGroup g = groupMap.get(gid.longValue());
+            if (g != null && lcv.longValue() == me.getLoginCodeVersion() && pe.longValue() == g.getPrivacyEpoch()) {
+                unlocked.add(g.getId());
+            }
+        }
+        return unlocked;
+    }
+
     private String generateInviteCode() {
         String code;
         do {
@@ -180,6 +274,11 @@ public class GroupService {
 
     @Transactional(readOnly = true)
     public List<GroupSummary> listMyGroups(String email) {
+        return listMyGroups(email, List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public List<GroupSummary> listMyGroups(String email, List<String> groupAccessTokens) {
         User me = findUser(email);
         List<GroupMember> memberships = memberRepository.findByUserId(me.getId());
         if (memberships.isEmpty()) {
@@ -188,6 +287,9 @@ public class GroupService {
 
         List<Long> groupIds = memberships.stream().map(GroupMember::getGroupId).distinct().toList();
         List<StudyGroup> groups = groupRepository.findAllById(groupIds);
+        Map<Long, StudyGroup> groupMap = groups.stream().collect(Collectors.toMap(StudyGroup::getId, g -> g));
+        Set<Long> unlockedIds = parseUnlockedGroupIds(me, groupMap, groupAccessTokens);
+
         Map<Long, User> creators = userRepository.findAllById(
                         groups.stream().map(StudyGroup::getCreatedById).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(User::getId, u -> u));
@@ -197,23 +299,26 @@ public class GroupService {
                 .map(g -> {
                     bannerService.ensureBannerPopulated(g, null);
                     User creator = creators.get(g.getCreatedById());
-                    int members = memberRepository.findByGroupId(g.getId()).size();
-                    int tasks = taskRepository.findByGroupIdOrderByCreatedAtDesc(g.getId()).size();
+                    boolean isLocked = g.isPrivateGroup() && !unlockedIds.contains(g.getId());
+                    Integer memberCount = isLocked ? null : memberRepository.findByGroupId(g.getId()).size();
+                    Integer taskCount = isLocked ? null : taskRepository.findByGroupIdOrderByCreatedAtDesc(g.getId()).size();
+
                     return new GroupSummary(
                             g.getId(),
                             g.getName(),
-                            g.getDescription(),
-                            g.getInviteCode(),
-                            creator == null ? "User" : creator.getName(),
+                            isLocked ? null : g.getDescription(),
+                            isLocked ? null : g.getInviteCode(),
+                            isLocked ? null : (creator == null ? "User" : creator.getName()),
                             g.getCreatedById().equals(me.getId()),
                             g.isPrivateGroup(),
+                            isLocked,
                             g.getBannerSeed(),
                             g.getBannerColor1(),
                             g.getBannerColor2(),
                             g.getBannerPattern(),
                             g.getCustomBannerContentType() != null,
-                            members,
-                            tasks,
+                            memberCount,
+                            taskCount,
                             g.getCreatedAt()
                     );
                 })
@@ -246,6 +351,7 @@ public class GroupService {
         group.setInviteCode(generateInviteCode());
         group.setCreatedById(creator.getId());
         group.setPrivateGroup(privateGroup);
+        group.setPrivacyEpoch(1L);
         StudyGroup saved = groupRepository.save(group);
 
         bannerService.ensureBannerPopulated(saved, bannerColor);
@@ -261,19 +367,23 @@ public class GroupService {
             Map<Long, User> invitedUsers = userRepository.findAllById(cleanIds).stream()
                     .collect(Collectors.toMap(User::getId, u -> u));
 
+            String groupPath = "/groups?group=" + saved.getId();
             for (Long uid : cleanIds) {
                 User target = invitedUsers.get(uid);
                 if (target != null && addMemberIfMissing(saved.getId(), uid)) {
-                    String msg = creator.getName() + " added you to group \"" + saved.getName() + "\".";
-                    notificationService.notifyUserWithEmail(
+                    String msg = saved.isPrivateGroup()
+                            ? creator.getName() + " added you to private group \"" + saved.getName() + "\". Enter your login code to open it."
+                            : creator.getName() + " added you to group \"" + saved.getName() + "\".";
+                    notificationService.notifyGroupUserWithEmail(
                             target,
                             "GROUP_INVITE",
                             msg,
                             null,
+                            saved.getId(),
                             "Added to group: " + saved.getName(),
                             "You were added to a group",
-                            "Open Groups",
-                            "/groups",
+                            "Open Group",
+                            groupPath,
                             saved.getBannerColor1(),
                             saved.getBannerColor2()
                     );
@@ -281,7 +391,8 @@ public class GroupService {
             }
         }
 
-        return getGroupDetail(email, saved.getId());
+        String token = saved.isPrivateGroup() ? issueAccessToken(creator, saved) : null;
+        return buildGroupDetail(creator, saved, token);
     }
 
     private boolean addMemberIfMissing(Long groupId, Long userId) {
@@ -295,43 +406,108 @@ public class GroupService {
         return true;
     }
 
+    @Transactional(readOnly = true)
+    public UnlockGroupResult unlockGroup(String email, Long groupId, String code) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+        userService.verifyLoginCode(me.getEmail(), code);
+        String token = issueAccessToken(me, group);
+        GroupDetail detail = buildGroupDetail(me, group, token);
+        return new UnlockGroupResult(token, GROUP_ACCESS_TTL_MS / 1000L, detail);
+    }
+
+    @Transactional
+    public PrivacyToggleResult setGroupPrivacy(String email, Long groupId, boolean privateGroup, String groupAccessToken) {
+        User me = findUser(email);
+        StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
+        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can change group privacy.");
+        }
+        if (group.isPrivateGroup()) {
+            requireUnlockedAccess(me, group, groupAccessToken);
+        }
+
+        group.setPrivateGroup(privateGroup);
+        group.setPrivacyEpoch(group.getPrivacyEpoch() + 1L);
+        StudyGroup saved = groupRepository.save(group);
+
+        if (saved.isPrivateGroup()) {
+            return new PrivacyToggleResult(saved.getId(), true, true, null);
+        }
+        return new PrivacyToggleResult(saved.getId(), false, false, buildGroupDetail(me, saved, null));
+    }
+
     @Transactional
     public GroupDetail joinByInviteCode(String email, String inviteCode) {
+        return joinByInviteCode(email, inviteCode, null, null);
+    }
+
+    @Transactional
+    public GroupDetail joinByInviteCode(String email, String inviteCode, String loginCode, String groupAccessToken) {
         User me = findUser(email);
-        String code = inviteCode == null ? "" : inviteCode.trim();
-        StudyGroup group = groupRepository.findByInviteCodeIgnoreCase(code)
+        String cleanInvite = inviteCode == null ? "" : inviteCode.trim();
+        StudyGroup group = groupRepository.findByInviteCodeIgnoreCase(cleanInvite)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid group invite code"));
+
+        String token = null;
+        if (group.isPrivateGroup()) {
+            if (loginCode != null && !loginCode.isBlank()) {
+                userService.verifyLoginCode(me.getEmail(), loginCode);
+                token = issueAccessToken(me, group);
+            } else if (isTokenValidForGroup(me, group, groupAccessToken)) {
+                token = issueAccessToken(me, group);
+            } else {
+                throw new PrivateGroupLockedException(
+                        group.getId(),
+                        group.getName(),
+                        true,
+                        group.getInviteCode(),
+                        "This is a private group. Enter your login code to join."
+                );
+            }
+        }
 
         boolean joined = addMemberIfMissing(group.getId(), me.getId());
         if (joined && !group.getCreatedById().equals(me.getId())) {
             userRepository.findById(group.getCreatedById()).ifPresent(owner -> {
                 String msg = me.getName() + " joined your group \"" + group.getName() + "\" via invite link.";
-                notificationService.notifyUserWithEmail(
+                notificationService.notifyGroupUserWithEmail(
                         owner,
                         "GROUP_INVITE",
                         msg,
                         null,
+                        group.getId(),
                         "New member joined " + group.getName(),
                         "New Group Member",
                         "View Group",
-                        "/groups"
+                        "/groups?group=" + group.getId(),
+                        group.getBannerColor1(),
+                        group.getBannerColor2()
                 );
             });
         }
-        return getGroupDetail(email, group.getId());
+        return buildGroupDetail(me, group, token);
     }
 
     @Transactional
     public GroupDetail addMembers(String email, Long groupId, List<Long> userIds) {
+        return addMembers(email, groupId, userIds, null);
+    }
+
+    @Transactional
+    public GroupDetail addMembers(String email, Long groupId, List<Long> userIds, String groupAccessToken) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
         if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Only the group owner or an admin can assign tasks or post assignments in this group."
+                    "Only the group owner or an admin can add members to this group."
             );
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         if (userIds != null) {
             List<Long> cleanIds = userIds.stream()
@@ -342,24 +518,30 @@ public class GroupService {
             Map<Long, User> invitedUsers = userRepository.findAllById(cleanIds).stream()
                     .collect(Collectors.toMap(User::getId, u -> u));
 
+            String groupPath = "/groups?group=" + group.getId();
             for (Long uid : cleanIds) {
                 User target = invitedUsers.get(uid);
                 if (target != null && addMemberIfMissing(groupId, uid)) {
-                    String msg = me.getName() + " added you to group \"" + group.getName() + "\".";
-                    notificationService.notifyUserWithEmail(
+                    String msg = group.isPrivateGroup()
+                            ? me.getName() + " added you to private group \"" + group.getName() + "\". Enter your login code to open it."
+                            : me.getName() + " added you to group \"" + group.getName() + "\".";
+                    notificationService.notifyGroupUserWithEmail(
                             target,
                             "GROUP_INVITE",
                             msg,
                             null,
+                            group.getId(),
                             "Added to group: " + group.getName(),
                             "You were added to a group",
-                            "Open Groups",
-                            "/groups"
+                            "Open Group",
+                            groupPath,
+                            group.getBannerColor1(),
+                            group.getBannerColor2()
                     );
                 }
             }
         }
-        return getGroupDetail(email, groupId);
+        return buildGroupDetail(me, group, refreshedToken);
     }
 
     @Transactional
@@ -367,12 +549,6 @@ public class GroupService {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
-        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only the group owner or an admin can assign tasks or post assignments in this group."
-            );
-        }
 
         if (group.getCreatedById().equals(me.getId())) {
             throw new ResponseStatusException(
@@ -386,8 +562,14 @@ public class GroupService {
 
     @Transactional
     public void deleteGroup(String email, Long groupId) {
+        deleteGroup(email, groupId, null);
+    }
+
+    @Transactional
+    public void deleteGroup(String email, Long groupId, String groupAccessToken) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
 
         if (!group.getCreatedById().equals(me.getId())) {
             throw new ResponseStatusException(
@@ -395,6 +577,7 @@ public class GroupService {
                     "Only the group creator can delete this group."
             );
         }
+        requireUnlockedAccess(me, group, groupAccessToken);
 
         List<GroupMember> members = memberRepository.findByGroupId(groupId);
         Set<Long> notifyUserIds = members.stream()
@@ -418,10 +601,11 @@ public class GroupService {
 
         for (User recipient : users.values()) {
             String msg = me.getName() + " deleted the group \"" + group.getName() + "\".";
-            notificationService.notifyUserWithEmail(
+            notificationService.notifyGroupUserWithEmail(
                     recipient,
                     "GROUP_TASK",
                     msg,
+                    null,
                     null,
                     "Group deleted: " + group.getName(),
                     "Group Deleted",
@@ -435,16 +619,20 @@ public class GroupService {
 
     @Transactional(readOnly = true)
     public GroupDetail getGroupDetail(String email, Long groupId) {
+        return getGroupDetail(email, groupId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public GroupDetail getGroupDetail(String email, Long groupId, String groupAccessToken) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
-        if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only the group owner or an admin can assign tasks or post assignments in this group."
-            );
-        }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
+        return buildGroupDetail(me, group, refreshedToken);
+    }
 
+    private GroupDetail buildGroupDetail(User me, StudyGroup group, String refreshedToken) {
+        Long groupId = group.getId();
         List<GroupMember> memberRows = memberRepository.findByGroupId(groupId);
         Map<Long, User> userMap = userRepository.findAllById(
                         memberRows.stream().map(GroupMember::getUserId).collect(Collectors.toSet()))
@@ -490,7 +678,7 @@ public class GroupService {
 
             List<TodoItemView> todoViews = todosByTask.getOrDefault(task.getId(), List.of())
                     .stream()
-                    .map(t -> new TodoItemView(t.getId(), t.getLabel(), t.isCompleted(), t.getSortOrder(), canDelete))
+                    .map(t -> new TodoItemView(t.getId(), t.getLabel(), t.isCompleted(), t.getSortOrder(), canDelete, null))
                     .toList();
 
             List<GroupTaskSubmission> subs = subsByTask.getOrDefault(task.getId(), List.of());
@@ -548,17 +736,26 @@ public class GroupService {
                 group.getCustomBannerContentType() != null,
                 group.getCreatedAt(),
                 members,
-                taskViews
+                taskViews,
+                refreshedToken
         );
     }
 
     @Transactional
     public GroupDetail uploadBanner(String email, Long groupId, MultipartFile file) {
+        return uploadBanner(email, groupId, file, null);
+    }
+
+    @Transactional
+    public GroupDetail uploadBanner(String email, Long groupId, MultipartFile file, String groupAccessToken) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
         if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can upload a custom banner.");
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
+
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image file.");
         }
@@ -585,7 +782,7 @@ public class GroupService {
             bannerRepository.save(new GroupBannerData(groupId, contentType, bytes));
             group.setCustomBannerContentType(contentType);
             groupRepository.save(group);
-            return getGroupDetail(email, groupId);
+            return buildGroupDetail(me, group, refreshedToken);
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store banner image.", ex);
         }
@@ -593,15 +790,22 @@ public class GroupService {
 
     @Transactional
     public GroupDetail resetBanner(String email, Long groupId) {
+        return resetBanner(email, groupId, null);
+    }
+
+    @Transactional
+    public GroupDetail resetBanner(String email, Long groupId, String groupAccessToken) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
+        requireMembership(groupId, me.getId());
         if (!group.getCreatedById().equals(me.getId()) && !Role.ADMIN.equals(me.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the group owner can reset the group banner.");
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
         bannerRepository.deleteById(groupId);
         group.setCustomBannerContentType(null);
         groupRepository.save(group);
-        return getGroupDetail(email, groupId);
+        return buildGroupDetail(me, group, refreshedToken);
     }
 
     @Transactional(readOnly = true)
@@ -636,6 +840,23 @@ public class GroupService {
             List<Long> taggedResourceIds,
             List<String> todoItems
     ) {
+        return createTask(email, groupId, taskType, title, description, priority, dueAt, assigneeIds, taggedResourceIds, todoItems, null);
+    }
+
+    @Transactional
+    public GroupDetail createTask(
+            String email,
+            Long groupId,
+            String taskType,
+            String title,
+            String description,
+            String priority,
+            LocalDateTime dueAt,
+            List<Long> assigneeIds,
+            List<Long> taggedResourceIds,
+            List<String> todoItems,
+            String groupAccessToken
+    ) {
         User me = findUser(email);
         StudyGroup group = findGroup(groupId);
         requireMembership(groupId, me.getId());
@@ -645,6 +866,7 @@ public class GroupService {
                     "Only the group owner or an admin can assign tasks or post assignments in this group."
             );
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
@@ -697,7 +919,6 @@ public class GroupService {
             }
         }
 
-        // Notify group members (never notify the creator about their own action)
         Set<Long> assigneeSet = new HashSet<>(cleanAssignees);
         List<GroupMember> members = memberRepository.findByGroupId(groupId);
         Set<Long> recipientIds = members.stream()
@@ -710,37 +931,50 @@ public class GroupService {
                     .collect(Collectors.toMap(User::getId, u -> u));
             String kindLabel = "TODO_LIST".equals(resolvedType) ? "to-do list" : "assignment";
             String resourceSuffix = cleanResources.isEmpty() ? "" : " (with attached resource)";
+            String groupPath = "/groups?group=" + group.getId();
 
             for (User recipient : recipients.values()) {
                 boolean isAssigned = assigneeSet.contains(recipient.getId());
-                String msg = isAssigned
-                        ? me.getName() + " assigned you a " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + "."
-                        : me.getName() + " posted a new " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + ".";
-                String subject = isAssigned
-                        ? "Assigned in " + group.getName() + ": " + saved.getTitle()
-                        : "New activity in " + group.getName() + ": " + saved.getTitle();
-                String heading = isAssigned ? "New Task Assigned to You" : "New Group Activity";
+                String msg;
+                String subject;
+                String heading;
 
-                notificationService.notifyUserWithEmail(
+                if (group.isPrivateGroup()) {
+                    msg = me.getName() + " posted new activity in private group \"" + group.getName()
+                            + "\". Open D-Office and unlock the group to view it.";
+                    subject = "New activity in private group: " + group.getName();
+                    heading = "Private Group Activity";
+                } else {
+                    msg = isAssigned
+                            ? me.getName() + " assigned you a " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + "."
+                            : me.getName() + " posted a new " + kindLabel + " \"" + saved.getTitle() + "\" in " + group.getName() + resourceSuffix + ".";
+                    subject = isAssigned
+                            ? "Assigned in " + group.getName() + ": " + saved.getTitle()
+                            : "New activity in " + group.getName() + ": " + saved.getTitle();
+                    heading = isAssigned ? "New Task Assigned to You" : "New Group Activity";
+                }
+
+                notificationService.notifyGroupUserWithEmail(
                         recipient,
                         "GROUP_TASK",
                         msg,
-                        cleanResources.isEmpty() ? null : cleanResources.get(0),
+                        group.isPrivateGroup() || cleanResources.isEmpty() ? null : cleanResources.get(0),
+                        group.getId(),
                         subject,
                         heading,
                         "Open Group",
-                        "/groups",
+                        groupPath,
                         group.getBannerColor1(),
                         group.getBannerColor2()
                 );
             }
         }
 
-        return getGroupDetail(email, groupId);
+        return buildGroupDetail(me, group, refreshedToken);
     }
 
     @Transactional
-    public TodoItemView toggleTodoItem(String email, Long itemId) {
+    public TodoItemView toggleTodoItem(String email, Long itemId, String groupAccessToken) {
         User me = findUser(email);
         GroupTodoItem item = todoRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "To-do item not found"));
@@ -748,20 +982,22 @@ public class GroupService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
         StudyGroup group = findGroup(task.getGroupId());
         requireMembership(group.getId(), me.getId());
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         item.setCompleted(!item.isCompleted());
         GroupTodoItem saved = todoRepository.save(item);
         boolean canDelete = task.getCreatedById().equals(me.getId()) || group.getCreatedById().equals(me.getId());
-        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete);
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete, refreshedToken);
     }
 
     @Transactional
-    public TodoItemView addTodoItem(String email, Long taskId, String label) {
+    public TodoItemView addTodoItem(String email, Long taskId, String label, String groupAccessToken) {
         User me = findUser(email);
         GroupTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
         StudyGroup group = findGroup(task.getGroupId());
         requireMembership(group.getId(), me.getId());
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         String clean = label == null ? "" : label.trim();
         if (clean.isEmpty()) {
@@ -776,31 +1012,35 @@ public class GroupService {
         item.setSortOrder(existing.size());
         GroupTodoItem saved = todoRepository.save(item);
         boolean canDelete = task.getCreatedById().equals(me.getId()) || group.getCreatedById().equals(me.getId());
-        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete);
+        return new TodoItemView(saved.getId(), saved.getLabel(), saved.isCompleted(), saved.getSortOrder(), canDelete, refreshedToken);
     }
 
     @Transactional
-    public void deleteTodoItem(String email, Long itemId) {
+    public String deleteTodoItem(String email, Long itemId, String groupAccessToken) {
         User me = findUser(email);
         GroupTodoItem item = todoRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "To-do item not found"));
         GroupTask task = taskRepository.findById(item.getTaskId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
         StudyGroup group = findGroup(task.getGroupId());
-
+        requireMembership(group.getId(), me.getId());
         if (!task.getCreatedById().equals(me.getId()) && !group.getCreatedById().equals(me.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to delete this to-do item");
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         todoRepository.delete(item);
+        return refreshedToken;
     }
 
     @Transactional
-    public Map<String, Object> toggleTaskCompletion(String email, Long taskId) {
+    public Map<String, Object> toggleTaskCompletion(String email, Long taskId, String groupAccessToken) {
         User me = findUser(email);
         GroupTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        StudyGroup group = findGroup(task.getGroupId());
         requireMembership(task.getGroupId(), me.getId());
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         GroupTaskSubmission sub = submissionRepository.findByTaskIdAndUserId(taskId, me.getId())
                 .orElseGet(() -> {
@@ -814,19 +1054,25 @@ public class GroupService {
         sub.setCompleted(!sub.isCompleted());
         submissionRepository.save(sub);
 
-        return Map.of("taskId", taskId, "completed", sub.isCompleted());
+        Map<String, Object> res = new HashMap<>();
+        res.put("taskId", taskId);
+        res.put("completed", sub.isCompleted());
+        if (refreshedToken != null) res.put("refreshedGroupToken", refreshedToken);
+        return res;
     }
 
     @Transactional
-    public void deleteTask(String email, Long taskId) {
+    public String deleteTask(String email, Long taskId, String groupAccessToken) {
         User me = findUser(email);
         GroupTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
         StudyGroup group = findGroup(task.getGroupId());
+        requireMembership(group.getId(), me.getId());
 
         if (!task.getCreatedById().equals(me.getId()) && !group.getCreatedById().equals(me.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot delete this task");
         }
+        String refreshedToken = requireUnlockedAccess(me, group, groupAccessToken);
 
         List<Long> assignees = parseIds(task.getAssigneeIds());
         Set<Long> notifyIds = assignees.isEmpty()
@@ -845,19 +1091,29 @@ public class GroupService {
         submissionRepository.deleteByTaskId(taskId);
         taskRepository.delete(task);
 
+        String groupPath = "/groups?group=" + group.getId();
         for (User recipient : recipients.values()) {
-            String msg = me.getName() + " removed \"" + task.getTitle() + "\" in " + group.getName() + ".";
-            notificationService.notifyUserWithEmail(
+            String msg = group.isPrivateGroup()
+                    ? me.getName() + " updated tasks in private group \"" + group.getName() + "\"."
+                    : me.getName() + " removed \"" + task.getTitle() + "\" in " + group.getName() + ".";
+            String subject = group.isPrivateGroup()
+                    ? "Activity update in " + group.getName()
+                    : "Task removed in " + group.getName();
+            notificationService.notifyGroupUserWithEmail(
                     recipient,
                     "GROUP_TASK",
                     msg,
                     null,
-                    "Task removed in " + group.getName(),
-                    "Task Removed",
+                    group.getId(),
+                    subject,
+                    "Group Activity Update",
                     "View Group",
-                    "/groups"
+                    groupPath,
+                    group.getBannerColor1(),
+                    group.getBannerColor2()
             );
         }
+        return refreshedToken;
     }
 
     private Map<Long, TaggedResourceView> loadTaggedResources(List<GroupTask> tasks) {

@@ -301,6 +301,7 @@ public class AiToolsService {
     private ToolInvocationOutcome handleListMyGroups(String userEmail, Map<String, Object> args) {
         String q = str(args.get("query")).toLowerCase(Locale.ROOT);
         List<GroupService.GroupSummary> groups = groupService.listMyGroups(userEmail).stream()
+                .filter(g -> !(g.privateGroup() && g.locked()))
                 .filter(g -> q.isEmpty() || containsIgnoreCase(g.name(), q))
                 .toList();
         List<Map<String, Object>> list = groups.stream()
@@ -309,9 +310,9 @@ public class AiToolsService {
                         "name", g.name(),
                         "owner", g.owner(),
                         "privateGroup", g.privateGroup(),
-                        "memberCount", g.memberCount(),
-                        "taskCount", g.taskCount(),
-                        "inviteCode", g.inviteCode()
+                        "memberCount", g.memberCount() == null ? 0 : g.memberCount(),
+                        "taskCount", g.taskCount() == null ? 0 : g.taskCount(),
+                        "inviteCode", g.inviteCode() == null ? "" : g.inviteCode()
                 ))
                 .toList();
         return new ToolInvocationOutcome(Map.of("groups", list, "count", list.size()), null, null);

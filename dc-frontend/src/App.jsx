@@ -116,6 +116,7 @@ function AppRoutes() {
         <Route path="/recile-ai" element={<Navigate to="/spark-ai" replace />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/groups/join/:inviteCode" element={<GroupsPage />} />
+        <Route path="/groups/:groupId" element={<GroupsPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
 

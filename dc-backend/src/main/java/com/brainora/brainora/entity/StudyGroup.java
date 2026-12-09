@@ -33,6 +33,9 @@ public class StudyGroup {
     @Column(name = "private_group", nullable = false)
     private boolean privateGroup = false;
 
+    @Column(name = "privacy_epoch")
+    private Long privacyEpoch = 1L;
+
     @Column(name = "banner_seed", length = 64)
     private String bannerSeed;
 
@@ -69,6 +72,8 @@ public class StudyGroup {
     public void setCreatedById(Long createdById) { this.createdById = createdById; }
     public boolean isPrivateGroup() { return privateGroup; }
     public void setPrivateGroup(boolean privateGroup) { this.privateGroup = privateGroup; }
+    public long getPrivacyEpoch() { return privacyEpoch == null ? 1L : privacyEpoch; }
+    public void setPrivacyEpoch(long privacyEpoch) { this.privacyEpoch = privacyEpoch; }
     public String getBannerSeed() { return bannerSeed; }
     public void setBannerSeed(String bannerSeed) { this.bannerSeed = bannerSeed; }
     public String getBannerColor1() { return bannerColor1; }

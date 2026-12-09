@@ -60,7 +60,10 @@ function actionFor(item) {
   }
 
   if (item.type === "GROUP_INVITE" || item.type === "GROUP_TASK") {
-    return { to: "/groups", label: "Open groups" };
+    return {
+      to: item.groupId ? `/groups?group=${item.groupId}` : "/groups",
+      label: item.groupId ? "Open group" : "Open groups",
+    };
   }
 
   return null;
