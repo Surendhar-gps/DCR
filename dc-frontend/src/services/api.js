@@ -391,6 +391,98 @@ export async function uploadResource(resource) {
   });
 }
 
+export function compressPdfResource(file, preset = 'balanced', onProgress = null) {
+  if (!file) {
+    return Promise.reject(new Error('Please select a PDF file to compress.'));
+  }
+
+  return new Promise((resolve, reject) => {
+    const sendXhr = (jwt, retried = false) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('preset', preset);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_URL}/api/resources/compress-pdf`);
+      xhr.responseType = 'blob';
+      if (jwt) xhr.setRequestHeader('Authorization', `Bearer ${jwt}`);
+
+      xhr.upload.onprogress = (ev) => {
+        if (typeof onProgress === 'function' && ev.lengthComputable && ev.total > 0) {
+          onProgress(Math.min(70, Math.round((ev.loaded / ev.total) * 70)));
+        }
+      };
+
+      xhr.onload = async () => {
+        if (xhr.status === 401 && !retried && getRefreshToken()) {
+          const refreshed = await tryRefreshAccessToken();
+          if (refreshed?.token) {
+            sendXhr(refreshed.token, true);
+            return;
+          }
+        }
+
+        const blob = xhr.response;
+        if (xhr.status >= 200 && xhr.status < 300 && blob) {
+          if (typeof onProgress === 'function') onProgress(100);
+          const originalSize = Number(xhr.getResponseHeader('X-Original-Size')) || file.size;
+          const compressedSize = Number(xhr.getResponseHeader('X-Compressed-Size')) || blob.size;
+          const headerSaved = xhr.getResponseHeader('X-Saved-Percent');
+          const savedPercent =
+            headerSaved !== null && headerSaved !== ''
+              ? Number(headerSaved)
+              : originalSize > 0 && compressedSize < originalSize
+                ? Math.max(0, Math.round(((originalSize - compressedSize) * 100) / originalSize))
+                : 0;
+          const imagesOptimized = Number(xhr.getResponseHeader('X-Images-Optimized')) || 0;
+          const alreadyOptimized =
+            xhr.getResponseHeader('X-Already-Optimized') === 'true' || compressedSize >= originalSize;
+
+          const baseName = file.name.replace(/\.pdf$/i, '').replace(/-compressed$/i, '');
+          const outName = alreadyOptimized ? file.name : `${baseName}-compressed.pdf`;
+          const outFile = alreadyOptimized
+            ? file
+            : new File([blob], outName, { type: 'application/pdf', lastModified: Date.now() });
+
+          resolve({
+            file: outFile,
+            originalSize,
+            compressedSize,
+            savedPercent,
+            imagesOptimized,
+            alreadyOptimized,
+          });
+          return;
+        }
+
+        let errMsg = `PDF compression failed (${xhr.status})`;
+        if (blob && typeof blob.text === 'function') {
+          try {
+            const text = await blob.text();
+            const parsed = JSON.parse(text);
+            errMsg = parsed?.message || parsed?.error || parsed?.detail || errMsg;
+          } catch {
+            // Keep default message
+          }
+        }
+        reject(httpError(errMsg, xhr.status));
+      };
+
+      xhr.onerror = () => reject(new Error('Network error while compressing PDF.'));
+      xhr.ontimeout = () => reject(new Error('PDF compression timed out. Try a smaller file or Stronger preset.'));
+      xhr.timeout = 120000;
+      xhr.send(formData);
+    };
+
+    const jwt = getToken();
+    if (!jwt && getRefreshToken()) {
+      tryRefreshAccessToken().then((r) => sendXhr(r?.token || '', true));
+    } else {
+      sendXhr(jwt, false);
+    }
+  });
+}
+
 export function uploadResourceWithProgress({ title, file, onProgress }) {
   return new Promise((resolve, reject) => {
     const token = getToken();

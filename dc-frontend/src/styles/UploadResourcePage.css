@@ -304,6 +304,170 @@
   line-height: 1.5;
 }
 
+/* Inline PDF compressor */
+.upload-pdf-compress-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.upload-pdf-compress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.upload-pdf-compress-head strong {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.upload-pdf-compress-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.upload-pdf-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.upload-pdf-preset-btn {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.upload-pdf-preset-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.upload-pdf-preset-btn.active {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+.upload-pdf-compress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-pdf-compress-btn,
+.upload-pdf-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.upload-pdf-compress-btn {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.upload-pdf-compress-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.upload-pdf-secondary-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.upload-pdf-secondary-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.upload-pdf-compress-btn:disabled,
+.upload-pdf-secondary-btn:disabled,
+.upload-pdf-preset-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.upload-pdf-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.upload-pdf-progress span {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.upload-pdf-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.upload-pdf-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #60a5fa);
+  transition: width 180ms ease;
+}
+
+.upload-pdf-stats {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.upload-pdf-stats.neutral {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.upload-pdf-limit-warn {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--danger);
+}
+
 @media (max-width: 768px) {
   .upload-scope-options {
     grid-template-columns: 1fr;

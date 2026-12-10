@@ -1,9 +1,12 @@
 package com.brainora.brainora.service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
@@ -68,21 +71,23 @@ public class DocumentQualityService {
     }
 
     private void checkPdf(MultipartFile file) throws IOException {
+        Path tempPdf = Files.createTempFile("doffice-pdf-chk-", ".pdf");
+        try {
+            file.transferTo(tempPdf);
+            try (PDDocument document = Loader.loadPDF(tempPdf.toFile(), IOUtils.createTempFileOnlyStreamCache())) {
+                if (document.getNumberOfPages() == 0) {
+                    throw new ResponseStatusException(
+                            HttpStatusCode.valueOf(422),
+                            "This PDF has no pages."
+                    );
+                }
 
-        byte[] bytes = file.getBytes();
-
-        try (PDDocument document = Loader.loadPDF(bytes)) {
-
-            if (document.getNumberOfPages() == 0) {
-                throw new ResponseStatusException(
-                		HttpStatusCode.valueOf(422),
-                        "This PDF has no pages."
-                );
+                // Image-only PDFs and handwritten notes are allowed.
+                // Compressed PDFs are also allowed if PDFBox can open them.
+                // Do not reject documents using a fixed sharpness threshold.
             }
-
-            // Image-only PDFs and handwritten notes are allowed.
-            // Compressed PDFs are also allowed if PDFBox can open them.
-            // Do not reject documents using a fixed sharpness threshold.
+        } finally {
+            Files.deleteIfExists(tempPdf);
         }
     }
 
@@ -157,7 +162,10 @@ public class DocumentQualityService {
     }
 
     private void checkImage(MultipartFile file, String extension) throws IOException {
-        byte[] header = file.getBytes();
+        byte[] header;
+        try (var in = file.getInputStream()) {
+            header = in.readNBytes(12);
+        }
         if (header.length < 12) {
             throw new ResponseStatusException(HttpStatusCode.valueOf(422), "The image file appears corrupted or empty.");
         }

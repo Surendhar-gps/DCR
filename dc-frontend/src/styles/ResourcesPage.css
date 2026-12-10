@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 28px 28px 48px;
+  padding: 4px 0 48px;
   box-sizing: border-box;
   color: var(--text-primary);
 }
@@ -454,7 +454,7 @@
 
 @media (max-width: 768px) {
   .resources-page {
-    padding: 20px 16px 36px;
+    padding: 0 0 36px;
   }
 
   .resources-toolbar {

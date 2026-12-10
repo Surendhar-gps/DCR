@@ -1,10 +1,13 @@
 package com.brainora.brainora.controller;
 import com.brainora.brainora.dto.ResourceResponse;
 import com.brainora.brainora.entity.StudyResource;
+import com.brainora.brainora.service.PdfCompressionService;
 import com.brainora.brainora.service.PreviewTokenService;
 import com.brainora.brainora.service.StudyResourceService;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -13,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.ContentDisposition;
@@ -44,12 +48,58 @@ public class StudyResourceController {
 
     private final PreviewTokenService previewTokenService;
 
+    private final PdfCompressionService pdfCompressionService;
+
     public StudyResourceController(
             StudyResourceService resourceService,
-            PreviewTokenService previewTokenService
+            PreviewTokenService previewTokenService,
+            PdfCompressionService pdfCompressionService
     ) {
         this.resourceService = resourceService;
         this.previewTokenService = previewTokenService;
+        this.pdfCompressionService = pdfCompressionService;
+    }
+
+    @PostMapping(
+            value = "/compress-pdf",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<Resource> compressPdf(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "preset", defaultValue = "balanced") String preset
+    ) {
+        PdfCompressionService.CompressedPdfResult res = pdfCompressionService.compress(file, preset);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(res.suggestedFilename())
+                .build();
+        InputStream bodyStream;
+        try {
+            InputStream raw = Files.newInputStream(res.resultPath());
+            bodyStream = new FilterInputStream(raw) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        PdfCompressionService.deleteQuietly(res.resultPath());
+                    }
+                }
+            };
+        } catch (IOException ex) {
+            PdfCompressionService.deleteQuietly(res.resultPath());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to stream compressed PDF.");
+        }
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .contentLength(res.compressedSize())
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Original-Size", String.valueOf(res.originalSize()))
+                .header("X-Compressed-Size", String.valueOf(res.compressedSize()))
+                .header("X-Saved-Percent", String.valueOf(res.savedPercent()))
+                .header("X-Images-Optimized", String.valueOf(res.imagesOptimized()))
+                .header("X-Already-Optimized", String.valueOf(res.alreadyOptimized()))
+                .body(new InputStreamResource(bodyStream));
     }
 
     // Verify resource exists and file is available before opening.

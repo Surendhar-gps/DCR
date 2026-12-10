@@ -32,6 +32,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.hslf.usermodel.HSLFSlideShow;
@@ -1175,7 +1176,7 @@ public class AiService {
 
         try {
             if (name.endsWith(".pdf")) {
-                try (PDDocument doc = Loader.loadPDF(bytes)) {
+                try (PDDocument doc = Loader.loadPDF(bytes, null, null, null, IOUtils.createTempFileOnlyStreamCache())) {
                     PDFTextStripper stripper = new PDFTextStripper();
                     stripper.setSortByPosition(true);
                     int pageCount = doc.getNumberOfPages();

@@ -71,6 +71,12 @@
   background: transparent;
 }
 
+@media (min-width: 961px) {
+  .brand {
+    min-width: calc(var(--sidebar-width) - 24px - 12px);
+  }
+}
+
 .top-divider {
   height: 26px;
   width: 1px;

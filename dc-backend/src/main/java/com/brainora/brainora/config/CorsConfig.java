@@ -44,7 +44,14 @@ public class CorsConfig {
         );
 
         config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of("X-Refreshed-Group-Token"));
+        config.setExposedHeaders(List.of(
+                "X-Refreshed-Group-Token",
+                "X-Original-Size",
+                "X-Compressed-Size",
+                "X-Saved-Percent",
+                "X-Images-Optimized",
+                "X-Already-Optimized"
+        ));
 
         // JWT is sent in the Authorization header, not in cookies.
         config.setAllowCredentials(false);

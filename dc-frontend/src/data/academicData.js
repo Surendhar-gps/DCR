@@ -26,8 +26,9 @@ export const SEMESTERS = Array.from(
 
 export const RESOURCE_TYPES = ["Notes", "QP", "Assignment", "Video", "Other"];
 
-// Upload limits (must match the backend: StudyResourceService + multipart settings)
-export const MAX_DOCUMENT_SIZE = 25 * 1024 * 1024;
+// Upload limits (must match the backend: StudyResourceService + PdfCompressionService)
+export const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
+export const MAX_PDF_COMPRESS_SIZE = 50 * 1024 * 1024;
 export const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 
 // Verified subject lists. Add other departments here when you have them.
